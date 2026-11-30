@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../../data/services/input_content_classifier.dart';
 import '../../../../domain/models/toast_message.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/theme/app_colors.dart';
@@ -221,7 +222,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       );
       return;
     }
-    widget.nfcViewModel.prepareWriteUrl(url);
+    widget.nfcViewModel.prepareWriteUrl(
+      url,
+      isTextRecord: widget.homeViewModel.currentResult.isTextPayload,
+    );
     await showNfcOperationModal(
       context: context,
       viewModel: widget.nfcViewModel,
@@ -387,9 +391,20 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       );
       return;
     }
+    final kind = widget.homeViewModel.currentResult.contentKind;
+    final qrTheme = switch (kind) {
+      InputContentKind.plainText ||
+      InputContentKind.mixedText =>
+        QrModalTheme.text,
+      InputContentKind.url => QrModalTheme.link,
+      InputContentKind.mapsPlace ||
+      InputContentKind.empty =>
+        QrModalTheme.review,
+    };
     await showQrCodeModal(
       context: context,
       data: url,
+      theme: qrTheme,
       hardwareBridge: widget.homeViewModel.hardwareBridge,
       onShowToast: widget.homeViewModel.showToast,
     );

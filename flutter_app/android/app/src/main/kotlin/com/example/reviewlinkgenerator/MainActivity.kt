@@ -67,6 +67,7 @@ class MainActivity : FlutterActivity() {
     private var eventSink: EventChannel.EventSink? = null
 
     private var pendingNfcUrl: String? = null
+    private var pendingNfcIsText: Boolean = false
     private var pendingPassword: String? = null
     private var pendingWifiSsid: String? = null
     private var pendingWifiPassword: String? = null
@@ -183,7 +184,14 @@ class MainActivity : FlutterActivity() {
 
                     "startNfcWrite" -> {
                         val url = call.argument<String>("url") ?: ""
-                        startNfcWriting(url)
+                        val isText = call.argument<String>("recordType") == "text"
+                        startNfcWriting(url, isText)
+                        result.success(true)
+                    }
+
+                    "startNfcTextWrite" -> {
+                        val text = call.argument<String>("text") ?: ""
+                        startNfcWriting(text, isText = true)
                         result.success(true)
                     }
 
@@ -300,9 +308,9 @@ class MainActivity : FlutterActivity() {
     private fun resolveAppVersion(): String {
         return try {
             val pInfo = packageManager.getPackageInfo(packageName, 0)
-            pInfo.versionName ?: "2.2.0"
+            pInfo.versionName ?: "2.2.5"
         } catch (_: Exception) {
-            "2.2.0"
+            "2.2.5"
         }
     }
 
@@ -414,12 +422,15 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun startNfcWriting(url: String) {
+    private fun startNfcWriting(url: String, isText: Boolean = false) {
         if (!checkNfcReady()) return
         val isContinuingBatch =
-            ((currentNfcOp == NfcOp.WRITE || currentNfcOp == NfcOp.IDLE) && pendingNfcUrl == url) && writtenTagsCount > 0
+            ((currentNfcOp == NfcOp.WRITE || currentNfcOp == NfcOp.IDLE) &&
+                pendingNfcUrl == url &&
+                pendingNfcIsText == isText) && writtenTagsCount > 0
         currentNfcOp = NfcOp.WRITE
         pendingNfcUrl = url
+        pendingNfcIsText = isText
         isNfcModeActive = true
         lastWriteTimestamp = 0
         lastWrittenTagId = null
@@ -522,6 +533,7 @@ class MainActivity : FlutterActivity() {
         isNfcModeActive = false
         currentNfcOp = NfcOp.IDLE
         pendingNfcUrl = null
+        pendingNfcIsText = false
         pendingPassword = null
         pendingWifiSsid = null
         pendingWifiPassword = null
@@ -588,8 +600,14 @@ class MainActivity : FlutterActivity() {
         }
 
         try {
-            val uriRecord = NdefRecord.createUri(Uri.parse(targetUrl))
-            val message = NdefMessage(arrayOf(uriRecord))
+            val ndefRecord = if (pendingNfcIsText) {
+                val hasArabic = targetUrl.any { ch -> ch in '\u0600'..'\u06FF' }
+                val langCode = if (hasArabic) "ar" else "en"
+                NdefRecord.createTextRecord(langCode, targetUrl)
+            } else {
+                NdefRecord.createUri(Uri.parse(targetUrl))
+            }
+            val message = NdefMessage(arrayOf(ndefRecord))
 
             val ndef = Ndef.get(tag)
             if (ndef != null) {
@@ -1026,6 +1044,25 @@ class MainActivity : FlutterActivity() {
                         if (uri != null) {
                             extractedUrl = uri.toString()
                             break
+                        }
+                        if (record.tnf == NdefRecord.TNF_WELL_KNOWN &&
+                            record.type.contentEquals(NdefRecord.RTD_TEXT)
+                        ) {
+                            val payload = record.payload
+                            if (payload != null && payload.isNotEmpty()) {
+                                val status = payload[0].toInt() and 0xFF
+                                val isUtf16 = (status and 0x80) != 0
+                                val langLen = (status and 0x3F).coerceAtMost((payload.size - 1).coerceAtLeast(0))
+                                val textStart = 1 + langLen
+                                if (textStart <= payload.size) {
+                                    val charset = if (isUtf16) Charsets.UTF_16 else Charsets.UTF_8
+                                    val decodedText = String(payload, textStart, payload.size - textStart, charset).trim()
+                                    if (decodedText.isNotEmpty()) {
+                                        extractedUrl = decodedText
+                                        break
+                                    }
+                                }
+                            }
                         }
                         val payload = record.payload
                         if (payload != null && payload.isNotEmpty()) {

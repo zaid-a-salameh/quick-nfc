@@ -55,12 +55,12 @@ class HardwareBridgeService {
   }
 
   Future<String> getAppVersion() async {
-    if (!_isAndroidNative) return '2.2.0';
+    if (!_isAndroidNative) return '2.2.5';
     try {
       final ver = await _methodChannel.invokeMethod<String>('getAppVersion');
-      return (ver != null && ver.trim().isNotEmpty) ? ver.trim() : '2.2.0';
+      return (ver != null && ver.trim().isNotEmpty) ? ver.trim() : '2.2.5';
     } catch (_) {
-      return '2.2.0';
+      return '2.2.5';
     }
   }
 
@@ -106,6 +106,19 @@ class HardwareBridgeService {
       final ok = await _methodChannel.invokeMethod<bool>(
         'startNfcWrite',
         <String, dynamic>{'url': url},
+      );
+      return ok ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> startNfcTextWrite(String text) async {
+    if (!_isAndroidNative) return false;
+    try {
+      final ok = await _methodChannel.invokeMethod<bool>(
+        'startNfcTextWrite',
+        <String, dynamic>{'text': text},
       );
       return ok ?? false;
     } catch (_) {

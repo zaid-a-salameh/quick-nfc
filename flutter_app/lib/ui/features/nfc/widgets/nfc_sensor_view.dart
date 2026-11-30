@@ -277,7 +277,8 @@ class _NfcSensorViewState extends State<NfcSensorView>
     final s = vm.sensorState;
     switch (s) {
       case NfcSensorState.ready:
-        return vm.writeBatchCount > 0 ? l10n.nfcDescNext : l10n.nfcDescReady;
+        if (vm.writeBatchCount > 0) return l10n.nfcDescNext;
+        return vm.isWritingText ? l10n.nfcDescReadyText : l10n.nfcDescReady;
       case NfcSensorState.readReady:
         return l10n.nfcDescReadReady;
       case NfcSensorState.permLockReady:

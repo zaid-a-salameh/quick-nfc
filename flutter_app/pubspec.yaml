@@ -1,7 +1,7 @@
 name: review_link_generator
 description: "Quick NFC - Smart NFC Tag & Review Link Assistant"
 publish_to: 'none'
-version: 2.2.0+23
+version: 2.2.5+24
 
 environment:
   sdk: ^3.13.7

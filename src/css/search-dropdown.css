@@ -634,3 +634,41 @@
             filter: brightness(1.08);
             transform: translateY(-1px);
         }
+        .search-field-wrapper.is-disabled {
+            background: rgba(28, 25, 23, 0.55);
+            border-color: rgba(255, 255, 255, 0.08);
+            opacity: 0.65;
+            cursor: not-allowed;
+        }
+        .search-field-wrapper.is-disabled:focus-within {
+            border-color: rgba(255, 255, 255, 0.08);
+            box-shadow: none;
+        }
+        .search-field-wrapper.is-disabled .search-input {
+            color: var(--text-muted);
+            cursor: not-allowed;
+        }
+        .search-quota-notice {
+            display: none;
+            align-items: flex-start;
+            gap: 8px;
+            margin-top: 10px;
+            padding: 10px 12px;
+            border-radius: 14px;
+            background: rgba(239, 68, 68, 0.14);
+            border: 1px solid rgba(239, 68, 68, 0.42);
+            color: #f87171;
+            font-size: 12.6px;
+            font-weight: 700;
+            line-height: 1.45;
+        }
+        .search-quota-notice.visible {
+            display: flex;
+        }
+        .search-quota-notice svg {
+            width: 18px;
+            height: 18px;
+            flex-shrink: 0;
+            fill: currentColor;
+            margin-top: 1px;
+        }

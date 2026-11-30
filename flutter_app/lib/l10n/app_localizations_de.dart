@@ -17,13 +17,13 @@ class AppLocalizationsDe extends AppLocalizations {
       'Schnelles NFC-Tool für direkte Google Maps-Bewertungslinks';
 
   @override
-  String get tabLink => 'Direktlink';
+  String get tabLink => 'Text / Link';
 
   @override
   String get tabSearch => 'Ort suchen';
 
   @override
-  String get placeholder => 'Link hier einfügen...';
+  String get placeholder => 'Text oder Link eingeben';
 
   @override
   String get trashTitle => 'Text löschen';
@@ -32,13 +32,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get pasteBtn => 'Einfügen';
 
   @override
-  String get convertBtn => 'Link umwandeln';
+  String get convertBtn => 'Inhalt vorbereiten';
 
   @override
   String get resolvingBtn => 'Wird aufgelöst...';
 
   @override
-  String get searchPlaceholder => 'Name des Ortes & Stadt...';
+  String get searchPlaceholder => 'Name des Ortes & Stadt';
 
   @override
   String get toastEnterQuery => 'Bitte zuerst einen Namen eingeben';
@@ -974,4 +974,46 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get toolsHubComingSoon =>
       'Weitere Tools und Funktionen folgen in kommenden Updates';
+
+  @override
+  String get actionConvertMaps => 'Maps-Link umwandeln';
+
+  @override
+  String get actionPrepareLink => 'Link vorbereiten';
+
+  @override
+  String get actionPrepareText => 'Text vorbereiten';
+
+  @override
+  String get resultLabelText => 'Text für NFC-Karte:';
+
+  @override
+  String get resultLabelMixedText => 'Text mit Link:';
+
+  @override
+  String get qrModalTitleLink => 'Link-QR-Code';
+
+  @override
+  String get qrModalDescLink =>
+      'Mit der Handykamera scannen, um den Link zu öffnen';
+
+  @override
+  String get qrModalTitleText => 'Text-QR-Code';
+
+  @override
+  String get qrModalDescText =>
+      'Mit der Handykamera scannen, um den Text zu lesen';
+
+  @override
+  String get nfcDescReadyText =>
+      'Telefon an die NFC-Karte halten, um den Text zu schreiben.';
+
+  @override
+  String resultByteCount(int bytes) {
+    return '$bytes Bytes';
+  }
+
+  @override
+  String get searchQuotaExhaustedNotice =>
+      'Diese App ist kostenlos und hat das monatliche Gratislimit von Google für die Suche erreicht. Nutze weiterhin den Tab „Text / Link“.';
 }

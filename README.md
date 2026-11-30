@@ -6,7 +6,7 @@
 
 **Fast, lightweight, and open-source contactless NFC tool with instant Google Reviews setup, Wi-Fi card encoding, PIN hardware security, and printable QR codes.**
 
-[![Release](https://img.shields.io/badge/release-v2.2.0-7c3aed?style=flat-square)](https://github.com/zaid-a-salameh/quick-nfc/releases/latest)
+[![Release](https://img.shields.io/badge/release-v2.2.5-7c3aed?style=flat-square)](https://github.com/zaid-a-salameh/quick-nfc/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/zaid-a-salameh/quick-nfc/total?style=flat-square&color=2ea44f)](https://github.com/zaid-a-salameh/quick-nfc/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Android%20%7C%20Web-success?style=flat-square)](https://quicknfc.link/)
@@ -18,6 +18,14 @@
 [**🌐 Open Web App**](https://quicknfc.link/) • [**📱 Download APK**](https://github.com/zaid-a-salameh/quick-nfc/releases/latest/download/QuickNFC.apk) • [**✨ Report Issue**](https://github.com/zaid-a-salameh/quick-nfc/issues)
 
 </div>
+
+---
+
+## 🆕 What's New in v2.2.5
+
+- **Improved Home Grid Drag & Resize**: Fixed grid reordering, multi-slot row insertion, and diagonal resize handle gestures so dragging tiles shifts neighboring items smoothly without unintended swaps or focus jumps.
+- **Smart Input Field for Text & Links**: Upgraded the unified input box to support plain text, mixed text with links, standalone URLs, and Google Maps links—automatically adapting generated actions, content-specific icons, NDEF record types (`RTD_TEXT` / `RTD_URI`), and live NDEF byte size inside the Write NFC button.
+- **Polished Toast Notifications**: Added smooth sequential enter and retract animations so consecutive banners clear cleanly instead of abruptly overwriting one another.
 
 ---
 

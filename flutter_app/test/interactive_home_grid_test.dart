@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -31,7 +32,7 @@ class _GridTestBridge extends HardwareBridgeService {
   Future<bool> isNetworkConnected() async => true;
 
   @override
-  Future<String> getAppVersion() async => '2.2.0';
+  Future<String> getAppVersion() async => '2.2.5';
 
   @override
   Future<void> triggerLightHaptic() async {}
@@ -885,6 +886,124 @@ void main() {
         harness.nfcVm.dispose();
         harness.homeVm.dispose();
         harness.bridge.dispose();
+      },
+    );
+
+    testWidgets(
+      'slightly diagonal handle drag resizes tile cleanly without moving anchor or triggering tile drag',
+      (WidgetTester tester) async {
+        await tester.binding.setSurfaceSize(const Size(430, 932));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        final harness = await createHarness(lang: 'en');
+        addTearDown(() {
+          harness.gridVm.dispose();
+          harness.nfcVm.dispose();
+          harness.homeVm.dispose();
+          harness.bridge.dispose();
+        });
+
+        await tester.pumpWidget(buildApp(harness));
+        await tester.pumpAndSettle();
+
+        await longPressHold(tester, find.byKey(const Key('btn_tool_read_card')));
+        // Diagonal drag on right handle (x + 115, y + 32): should resize to 2x1 without moving row/col.
+        await tester.drag(
+          find.byKey(const Key('resize_handle_clone_card_right')),
+          const Offset(115, 32),
+        );
+        await tester.pumpAndSettle();
+
+        final cloneTile = harness.gridVm.tileFor(HomeToolId.cloneCard)!;
+        expect(cloneTile.span, GridSpan.twoByOne);
+        expect(cloneTile.col, 0);
+        expect(cloneTile.row, 1);
+        expect(harness.gridVm.draggingTileId, isNull);
+      },
+    );
+
+    testWidgets(
+      'dragging a 1x1 tile onto a 2-tile row inserts into left, center, or right slot in LTR and RTL',
+      (WidgetTester tester) async {
+        await tester.binding.setSurfaceSize(const Size(430, 932));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        for (final lang in const <String>['en', 'ar']) {
+          final harness = await createHarness(lang: lang);
+          await tester.pumpWidget(buildApp(harness));
+          await tester.pumpAndSettle();
+
+          // Row 1 initially has cloneCard + wifiCard (2 tiles, 50%/50% auto-fill).
+          // Drag permLock from row 2 onto row 1 at visual left, center, and right.
+          final cloneRect =
+              tester.getRect(find.byKey(const Key('btn_tool_read_card')));
+          final wifiRect =
+              tester.getRect(find.byKey(const Key('btn_tool_wifi_card')));
+          final row1Left = math.min(cloneRect.left, wifiRect.left);
+          final row1Right = math.max(cloneRect.right, wifiRect.right);
+          final row1CenterY = cloneRect.center.dy;
+
+          final targets = <Offset>[
+            Offset(row1Left + 24, row1CenterY), // visual left
+            Offset((row1Left + row1Right) / 2, row1CenterY), // visual center
+            Offset(row1Right - 24, row1CenterY), // visual right
+          ];
+
+          for (final dropTarget in targets) {
+            // Always reset back to clean default layout before each drop target.
+            await longPressHold(
+              tester,
+              find.byKey(const Key('btn_tool_perm_lock')),
+            );
+            await tester.tap(find.byKey(const Key('btn_grid_reset')));
+            await tester.pumpAndSettle();
+
+            final permFinder = find.byKey(const Key('btn_tool_perm_lock'));
+            final delta = dropTarget - tester.getCenter(permFinder);
+            await longPressAndDrag(tester, permFinder, delta);
+
+            expect(harness.gridVm.tileFor(HomeToolId.permLock)!.row, 1);
+            expect(harness.gridVm.tileFor(HomeToolId.cloneCard)!.row, 1);
+            expect(harness.gridVm.tileFor(HomeToolId.wifiCard)!.row, 1);
+          }
+
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pumpAndSettle();
+          harness.gridVm.dispose();
+          harness.nfcVm.dispose();
+          harness.homeVm.dispose();
+          harness.bridge.dispose();
+        }
+      },
+    );
+
+    testWidgets(
+      'dragging bottom 3x1 tile up onto top 3x1 stack shifts rows downward instead of swapping',
+      (WidgetTester tester) async {
+        await tester.binding.setSurfaceSize(const Size(430, 932));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        final harness = await createHarness(lang: 'en');
+        addTearDown(() {
+          harness.gridVm.dispose();
+          harness.nfcVm.dispose();
+          harness.homeVm.dispose();
+          harness.bridge.dispose();
+        });
+
+        await tester.pumpWidget(buildApp(harness));
+        await tester.pumpAndSettle();
+
+        final inspectFinder = find.byKey(const Key('btn_tool_inspect_card'));
+        final hubFinder = find.byKey(const Key('btn_tool_hub'));
+        final delta = tester.getCenter(inspectFinder) - tester.getCenter(hubFinder);
+
+        await longPressAndDrag(tester, hubFinder, delta);
+
+        // toolsHub should sit at row 0, and inspectCard should shift down to row 1 (not swap to row 3!).
+        expect(harness.gridVm.tileFor(HomeToolId.toolsHub)!.row, 0);
+        expect(harness.gridVm.tileFor(HomeToolId.inspectCard)!.row, 1);
+        expect(harness.gridVm.tileFor(HomeToolId.cloneCard)!.row, 2);
       },
     );
   });

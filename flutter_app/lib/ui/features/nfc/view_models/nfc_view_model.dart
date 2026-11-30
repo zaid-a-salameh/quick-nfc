@@ -86,7 +86,11 @@ class NfcViewModel extends ChangeNotifier {
   PinMode get pinMode => _pinMode;
 
   String _pendingUrl = '';
+  bool _pendingIsText = false;
   String _savedPin = '';
+
+  bool get isWritingText =>
+      _operation == NfcOperation.writeUrl && _pendingIsText;
 
   int _wifiStep = 1;
   int get wifiStep => _wifiStep;
@@ -173,12 +177,16 @@ class NfcViewModel extends ChangeNotifier {
 
   // ---- Entry Points ----
 
-  Future<void> prepareWriteUrl(String url) async {
+  Future<void> prepareWriteUrl(
+    String url, {
+    bool isTextRecord = false,
+  }) async {
     _cancelSequentialRearmTimer();
     _isDialogVisible = true;
     _subView = NfcSubView.sensor;
     _operation = NfcOperation.writeUrl;
     _pendingUrl = url;
+    _pendingIsText = isTextRecord;
     _writeBatchCount = 0;
     _successDetail = null;
     _errorCode = null;
@@ -187,7 +195,9 @@ class NfcViewModel extends ChangeNotifier {
     _sensorState = NfcSensorState.ready;
     notifyListeners();
 
-    final started = await _hardwareBridge.startNfcWrite(url);
+    final started = _pendingIsText
+        ? await _hardwareBridge.startNfcTextWrite(url)
+        : await _hardwareBridge.startNfcWrite(url);
     if (!started) {
       _setSensorError('NO_HARDWARE');
     }
@@ -501,7 +511,9 @@ class NfcViewModel extends ChangeNotifier {
       case NfcOperation.writeUrl:
         _sensorState = NfcSensorState.ready;
         notifyListeners();
-        final ok = await _hardwareBridge.startNfcWrite(_pendingUrl);
+        final ok = _pendingIsText
+            ? await _hardwareBridge.startNfcTextWrite(_pendingUrl)
+            : await _hardwareBridge.startNfcWrite(_pendingUrl);
         if (!ok) _setSensorError('NO_HARDWARE');
       case NfcOperation.writeWifi:
         await startWifiNfcWriteFromWizard(
@@ -533,7 +545,9 @@ class NfcViewModel extends ChangeNotifier {
       case NfcOperation.writeUrl:
         _sensorState = NfcSensorState.ready;
         notifyListeners();
-        final ok = await _hardwareBridge.startNfcWrite(_pendingUrl);
+        final ok = _pendingIsText
+            ? await _hardwareBridge.startNfcTextWrite(_pendingUrl)
+            : await _hardwareBridge.startNfcWrite(_pendingUrl);
         if (!ok) _setSensorError('NO_HARDWARE');
       case NfcOperation.writeWifi:
         await startWifiNfcWriteFromWizard(

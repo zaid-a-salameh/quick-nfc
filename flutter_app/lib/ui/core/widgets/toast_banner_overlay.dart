@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../domain/models/toast_message.dart';
@@ -5,13 +7,181 @@ import '../icons/app_svg_icons.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_motion.dart';
 
-class ToastBannerOverlay extends StatelessWidget {
+class ToastBannerOverlay extends StatefulWidget {
   const ToastBannerOverlay({
     super.key,
     required this.toast,
   });
 
   final ToastMessage? toast;
+
+  @override
+  State<ToastBannerOverlay> createState() => _ToastBannerOverlayState();
+}
+
+class _ToastBannerOverlayState extends State<ToastBannerOverlay>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _fadeAnimation;
+  late final Animation<double> _scaleAnimation;
+  late final Animation<Offset> _slideAnimation;
+
+  ToastMessage? _displayedToast;
+  ToastMessage? _pendingToast;
+  bool _isRetractingForSwap = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(vsync: this);
+    _controller.addStatusListener(_handleAnimationStatus);
+
+    _fadeAnimation = CurvedAnimation(
+      parent: _controller,
+      curve: Curves.easeOut,
+      reverseCurve: Curves.linear,
+    );
+    _scaleAnimation = Tween<double>(begin: 0.94, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _controller,
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.linear,
+      ),
+    );
+    _slideAnimation = Tween<Offset>(
+      begin: const Offset(0, -0.55),
+      end: Offset.zero,
+    ).animate(
+      CurvedAnimation(
+        parent: _controller,
+        curve: Curves.easeOutBack,
+        reverseCurve: Curves.linear,
+      ),
+    );
+
+    _displayedToast = widget.toast;
+    if (_displayedToast != null) {
+      _controller.value = 1.0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.removeStatusListener(_handleAnimationStatus);
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Duration _enterDuration(BuildContext context) => AppMotion.duration(
+        context,
+        const Duration(milliseconds: 220),
+      );
+
+  Duration _exitDuration(BuildContext context) => AppMotion.duration(
+        context,
+        const Duration(milliseconds: 180),
+      );
+
+  Duration _swapRetractDuration(BuildContext context) => AppMotion.duration(
+        context,
+        const Duration(milliseconds: 110),
+      );
+
+  @override
+  void didUpdateWidget(covariant ToastBannerOverlay oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final next = widget.toast;
+    final reduced = AppMotion.isReduced(context);
+
+    if (next == null) {
+      _pendingToast = null;
+      _isRetractingForSwap = false;
+      if (_displayedToast == null) {
+        return;
+      }
+      if (reduced || _controller.status == AnimationStatus.dismissed) {
+        _controller.value = 0.0;
+        _displayedToast = null;
+      } else {
+        unawaited(
+          _controller.animateBack(
+            0.0,
+            duration: _exitDuration(context),
+            curve: Curves.easeInCubic,
+          ),
+        );
+      }
+      return;
+    }
+
+    if (_displayedToast == null) {
+      _displayedToast = next;
+      _pendingToast = null;
+      _isRetractingForSwap = false;
+      if (reduced) {
+        _controller.value = 1.0;
+      } else {
+        _controller.duration = _enterDuration(context);
+        unawaited(_controller.forward(from: 0.0));
+      }
+      return;
+    }
+
+    if (next.id == _displayedToast!.id) {
+      return;
+    }
+
+    _pendingToast = next;
+    if (reduced) {
+      _displayedToast = _pendingToast;
+      _pendingToast = null;
+      _isRetractingForSwap = false;
+      _controller.value = 1.0;
+      return;
+    }
+
+    if (_isRetractingForSwap) {
+      return;
+    }
+
+    if (_controller.status == AnimationStatus.dismissed) {
+      _displayedToast = _pendingToast;
+      _pendingToast = null;
+      _isRetractingForSwap = false;
+      _controller.duration = _enterDuration(context);
+      unawaited(_controller.forward(from: 0.0));
+      return;
+    }
+
+    _isRetractingForSwap = true;
+    unawaited(
+      _controller.animateBack(
+        0.0,
+        duration: _swapRetractDuration(context),
+        curve: Curves.easeInCubic,
+      ),
+    );
+  }
+
+  void _handleAnimationStatus(AnimationStatus status) {
+    if (status != AnimationStatus.dismissed || !mounted) {
+      return;
+    }
+    if (_pendingToast != null) {
+      setState(() {
+        _displayedToast = _pendingToast;
+        _pendingToast = null;
+        _isRetractingForSwap = false;
+      });
+      _controller.duration = _enterDuration(context);
+      unawaited(_controller.forward(from: 0.0));
+    } else if (_displayedToast != null) {
+      setState(() {
+        _displayedToast = null;
+        _isRetractingForSwap = false;
+      });
+    }
+  }
 
   Color _accentColor(ToastType type) {
     switch (type) {
@@ -51,6 +221,7 @@ class ToastBannerOverlay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final topPadding = MediaQuery.paddingOf(context).top + 12;
+    final item = _displayedToast;
 
     return Positioned(
       top: topPadding,
@@ -58,30 +229,18 @@ class ToastBannerOverlay extends StatelessWidget {
       right: 18,
       child: IgnorePointer(
         child: Center(
-          child: AnimatedSwitcher(
-            duration: AppMotion.duration(
-              context,
-              const Duration(milliseconds: 240),
-            ),
-            switchInCurve: Curves.easeOutBack,
-            switchOutCurve: Curves.easeInCubic,
-            transitionBuilder: (Widget child, Animation<double> animation) {
-              final slide = Tween<Offset>(
-                begin: const Offset(0, -0.45),
-                end: Offset.zero,
-              ).animate(animation);
-              return FadeTransition(
-                opacity: animation,
-                child: SlideTransition(
-                  position: slide,
-                  child: child,
+          child: item == null
+              ? const SizedBox.shrink()
+              : FadeTransition(
+                  opacity: _fadeAnimation,
+                  child: SlideTransition(
+                    position: _slideAnimation,
+                    child: ScaleTransition(
+                      scale: _scaleAnimation,
+                      child: _buildBanner(context, item),
+                    ),
+                  ),
                 ),
-              );
-            },
-            child: toast == null
-                ? const SizedBox.shrink()
-                : _buildBanner(context, toast!),
-          ),
         ),
       ),
     );
@@ -90,10 +249,10 @@ class ToastBannerOverlay extends StatelessWidget {
   Widget _buildBanner(BuildContext context, ToastMessage item) {
     final accent = _accentColor(item.type);
     return Material(
+      key: ValueKey<int>(item.id),
       color: Colors.transparent,
       type: MaterialType.transparency,
       child: Container(
-        key: ValueKey<int>(item.id),
         constraints: const BoxConstraints(maxWidth: 400),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
         decoration: BoxDecoration(

@@ -16,13 +16,13 @@ class AppLocalizationsHi extends AppLocalizations {
   String get appSubtitle => 'Google Maps समीक्षा लिंक बनाने का तेज़ NFC टूल';
 
   @override
-  String get tabLink => 'सीधा लिंक';
+  String get tabLink => 'टेक्स्ट या लिंक';
 
   @override
   String get tabSearch => 'व्यवसाय खोजें';
 
   @override
-  String get placeholder => 'यहाँ लिंक पेस्ट करें...';
+  String get placeholder => 'टेक्स्ट लिखें या लिंक पेस्ट करें';
 
   @override
   String get trashTitle => 'टेक्स्ट हटाएं';
@@ -31,13 +31,13 @@ class AppLocalizationsHi extends AppLocalizations {
   String get pasteBtn => 'पेस्ट करें';
 
   @override
-  String get convertBtn => 'कन्वर्ट करें';
+  String get convertBtn => 'सामग्री तैयार करें';
 
   @override
   String get resolvingBtn => 'प्रोसेस हो रहा है...';
 
   @override
-  String get searchPlaceholder => 'स्थान और शहर का नाम खोजें...';
+  String get searchPlaceholder => 'स्थान और शहर का नाम खोजें';
 
   @override
   String get toastEnterQuery => 'कृपया पहले नाम दर्ज करें';
@@ -965,4 +965,44 @@ class AppLocalizationsHi extends AppLocalizations {
   @override
   String get toolsHubComingSoon =>
       'आगामी अपडेट में और अधिक टूल्स और सुविधाएँ जोड़ी जाएँगी';
+
+  @override
+  String get actionConvertMaps => 'Maps लिंक बदलें';
+
+  @override
+  String get actionPrepareLink => 'लिंक तैयार करें';
+
+  @override
+  String get actionPrepareText => 'टेक्स्ट तैयार करें';
+
+  @override
+  String get resultLabelText => 'NFC कार्ड के लिए टेक्स्ट:';
+
+  @override
+  String get resultLabelMixedText => 'लिंक सहित टेक्स्ट:';
+
+  @override
+  String get qrModalTitleLink => 'लिंक QR कोड';
+
+  @override
+  String get qrModalDescLink => 'लिंक खोलने के लिए फ़ोन कैमरे से स्कैन करें';
+
+  @override
+  String get qrModalTitleText => 'टेक्स्ट QR कोड';
+
+  @override
+  String get qrModalDescText => 'टेक्स्ट पढ़ने के लिए फ़ोन कैमरे से स्कैन करें';
+
+  @override
+  String get nfcDescReadyText =>
+      'टेक्स्ट लिखने के लिए फ़ोन को NFC कार्ड के पास रखें।';
+
+  @override
+  String resultByteCount(int bytes) {
+    return '$bytes बाइट्स';
+  }
+
+  @override
+  String get searchQuotaExhaustedNotice =>
+      'यह ऐप पूरी तरह मुफ़्त है और खोज के लिए Google की मासिक मुफ़्त सीमा पूरी हो गई है। आप «टेक्स्ट या लिंक» टैब का उपयोग जारी रख सकते हैं।';
 }

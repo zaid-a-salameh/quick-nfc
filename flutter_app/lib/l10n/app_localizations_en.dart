@@ -17,13 +17,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Fast & simple NFC tool with instant Google Maps review link conversion';
 
   @override
-  String get tabLink => 'Direct Link';
+  String get tabLink => 'Text or Link';
 
   @override
   String get tabSearch => 'Find Business';
 
   @override
-  String get placeholder => 'Paste link here...';
+  String get placeholder => 'Type text or paste a link';
 
   @override
   String get trashTitle => 'Clear text';
@@ -32,13 +32,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pasteBtn => 'Paste';
 
   @override
-  String get convertBtn => 'Convert Link';
+  String get convertBtn => 'Prepare Content';
 
   @override
   String get resolvingBtn => 'Resolving link...';
 
   @override
-  String get searchPlaceholder => 'Search place name & city...';
+  String get searchPlaceholder => 'Search place name & city';
 
   @override
   String get toastEnterQuery => 'Please enter a business name first';
@@ -958,4 +958,43 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get toolsHubComingSoon =>
       'More NFC tools and features will be added in upcoming updates';
+
+  @override
+  String get actionConvertMaps => 'Convert Maps Link';
+
+  @override
+  String get actionPrepareLink => 'Prepare Link';
+
+  @override
+  String get actionPrepareText => 'Prepare Text';
+
+  @override
+  String get resultLabelText => 'Text for NFC Card:';
+
+  @override
+  String get resultLabelMixedText => 'Text with Link:';
+
+  @override
+  String get qrModalTitleLink => 'Link QR Code';
+
+  @override
+  String get qrModalDescLink => 'Scan with any phone camera to open the link';
+
+  @override
+  String get qrModalTitleText => 'Text QR Code';
+
+  @override
+  String get qrModalDescText => 'Scan with any phone camera to read the text';
+
+  @override
+  String get nfcDescReadyText => 'Hold phone near NFC card to write the text.';
+
+  @override
+  String resultByteCount(int bytes) {
+    return '$bytes bytes';
+  }
+
+  @override
+  String get searchQuotaExhaustedNotice =>
+      'This app is free, and we\'ve reached Google\'s monthly free limit for business search. You can still use the Text or Link tab anytime.';
 }

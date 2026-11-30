@@ -4,10 +4,10 @@
 (function() {
     'use strict';
 
-    const CONFIG_MAPS_API_KEY = 'AIzaSyB-s2VuNM3Cqbli4YF5YIry7qfR_r34_UE';
+    const PLACES_PROXY_ENDPOINT = 'https://quick-nfc.zaid2007work.workers.dev/v1/places/autocomplete';
+    const PLACES_STATUS_ENDPOINT = 'https://quick-nfc.zaid2007work.workers.dev/v1/places/status';
 
-    let gmpPlacesLoaded = false;
-    let gmpScriptLoadingPromise = null;
+    let searchQuotaExhausted = false;
     let currentSessionToken = null;
     let autocompleteDebounceTimer = null;
     let highlightedSuggestionIndex = -1;
@@ -60,82 +60,86 @@
         return false;
     }
 
-    function getActiveMapsApiKey() {
-        if (!isAuthorizedOrigin()) return '';
-        return CONFIG_MAPS_API_KEY || '';
+    function generateSessionToken() {
+        if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+            return window.crypto.randomUUID();
+        }
+        if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
+            const bytes = new Uint8Array(16);
+            window.crypto.getRandomValues(bytes);
+            bytes[6] = (bytes[6] & 0x0f) | 0x40;
+            bytes[8] = (bytes[8] & 0x3f) | 0x80;
+            const hex = Array.from(bytes, b => b.toString(16).padStart(2, '0'));
+            return `${hex.slice(0, 4).join('')}-${hex.slice(4, 6).join('')}-${hex.slice(6, 8).join('')}-${hex.slice(8, 10).join('')}-${hex.slice(10, 16).join('')}`;
+        }
+        return '';
     }
 
     function getAutocompleteSessionToken() {
-        if (!currentSessionToken && window.google && window.google.maps && window.google.maps.places && window.google.maps.places.AutocompleteSessionToken) {
-            currentSessionToken = new google.maps.places.AutocompleteSessionToken();
+        if (!currentSessionToken) {
+            currentSessionToken = generateSessionToken();
         }
         return currentSessionToken;
     }
 
     function resetAutocompleteSessionToken() {
-        if (window.google && window.google.maps && window.google.maps.places && window.google.maps.places.AutocompleteSessionToken) {
-            currentSessionToken = new google.maps.places.AutocompleteSessionToken();
-        } else {
-            currentSessionToken = null;
+        currentSessionToken = generateSessionToken();
+    }
+
+    function applySearchQuotaExhaustedState(exhausted) {
+        searchQuotaExhausted = Boolean(exhausted);
+        const searchFieldWrapper = document.getElementById('searchFieldWrapper');
+        const businessSearchInput = document.getElementById('businessSearchInput');
+        const searchClearBtn = document.getElementById('searchClearBtn');
+        const searchQuotaNotice = document.getElementById('searchQuotaNotice');
+        const searchQuotaNoticeText = document.getElementById('searchQuotaNoticeText');
+        const dict = getDict();
+
+        if (searchFieldWrapper) {
+            searchFieldWrapper.classList.toggle('is-disabled', searchQuotaExhausted);
+        }
+        if (businessSearchInput) {
+            businessSearchInput.disabled = searchQuotaExhausted;
+            if (searchQuotaExhausted) {
+                businessSearchInput.value = '';
+            }
+        }
+        if (searchClearBtn && searchQuotaExhausted) {
+            searchClearBtn.classList.remove('visible');
+        }
+        if (searchQuotaNoticeText && dict.searchQuotaExhaustedNotice) {
+            searchQuotaNoticeText.textContent = dict.searchQuotaExhaustedNotice;
+        }
+        if (searchQuotaNotice) {
+            searchQuotaNotice.classList.toggle('visible', searchQuotaExhausted);
+        }
+        if (searchQuotaExhausted) {
+            hideDropdown();
         }
     }
 
+    async function checkSearchQuotaStatus() {
+        if (!isAuthorizedOrigin()) return false;
+        try {
+            const res = await fetch(PLACES_STATUS_ENDPOINT, { method: 'GET' });
+            if (res.status === 503) {
+                applySearchQuotaExhaustedState(true);
+                return true;
+            }
+            if (res.ok) {
+                const data = await res.json();
+                const exhausted = Boolean(data && data.quotaExhausted);
+                applySearchQuotaExhaustedState(exhausted);
+                return exhausted;
+            }
+        } catch (err) {
+            console.warn('Status check error:', err);
+        }
+        return searchQuotaExhausted;
+    }
+
     function initGoogleMapsPlaces() {
-        const key = getActiveMapsApiKey();
-        if (!key) {
-            return Promise.resolve(false);
-        }
-
-        if (gmpPlacesLoaded && window.google && window.google.maps && window.google.maps.places && window.google.maps.places.AutocompleteSuggestion) {
-            return Promise.resolve(true);
-        }
-
-        if (gmpScriptLoadingPromise) {
-            return gmpScriptLoadingPromise;
-        }
-
-        gmpScriptLoadingPromise = new Promise((resolve) => {
-            window.gm_authFailure = () => {
-                console.error('Google Maps API authentication failed.');
-                gmpPlacesLoaded = false;
-                gmpScriptLoadingPromise = null;
-                resolve(false);
-            };
-
-            window.__onGmpLoaded = async () => {
-                try {
-                    if (window.google && window.google.maps && window.google.maps.importLibrary) {
-                        await google.maps.importLibrary("places");
-                        gmpPlacesLoaded = true;
-                        resolve(true);
-                    } else {
-                        gmpScriptLoadingPromise = null;
-                        resolve(false);
-                    }
-                } catch (err) {
-                    console.error('Error importing places library:', err);
-                    gmpScriptLoadingPromise = null;
-                    resolve(false);
-                }
-            };
-
-            const existingScript = document.getElementById('gmpScript');
-            if (existingScript) existingScript.remove();
-
-            const script = document.createElement('script');
-            script.id = 'gmpScript';
-            script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&v=weekly&libraries=places&loading=async&callback=__onGmpLoaded`;
-            script.async = true;
-            script.defer = true;
-            script.onerror = () => {
-                console.error('Failed to load Google Maps script.');
-                gmpScriptLoadingPromise = null;
-                resolve(false);
-            };
-            if (document.head) { document.head.appendChild(script); } else if (document.body) { document.body.appendChild(script); }
-        });
-
-        return gmpScriptLoadingPromise;
+        return Promise.resolve(isAuthorizedOrigin());
     }
 
     let latestSearchRequestId = 0;
@@ -179,25 +183,25 @@
     }
 
     async function fetchPlaceSuggestions(query) {
+        if (searchQuotaExhausted) {
+            hideDropdown();
+            return;
+        }
+
         const trimmed = query.trim();
         if (!trimmed || trimmed.length < 2) {
             hideDropdown();
             return;
         }
 
-        const requestId = ++latestSearchRequestId;
-
-        if (!gmpPlacesLoaded) {
-            const ready = await initGoogleMapsPlaces();
-            if (!ready || requestId !== latestSearchRequestId) return;
-        }
-
-        const searchInputEl = document.getElementById('businessSearchInput');
-        if (searchInputEl && searchInputEl.value.trim() !== trimmed) {
+        if (!isAuthorizedOrigin()) {
             return;
         }
 
-        if (!window.google || !window.google.maps || !window.google.maps.places || !window.google.maps.places.AutocompleteSuggestion) {
+        const requestId = ++latestSearchRequestId;
+
+        const searchInputEl = document.getElementById('businessSearchInput');
+        if (searchInputEl && searchInputEl.value.trim() !== trimmed) {
             return;
         }
 
@@ -219,19 +223,47 @@
 
         try {
             const token = getAutocompleteSessionToken();
-            const request = {
-                input: trimmed,
-                sessionToken: token,
-                language: currentLang
-            };
+            const res = await fetch(PLACES_PROXY_ENDPOINT, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    input: trimmed,
+                    languageCode: currentLang,
+                    ...(token ? { sessionToken: token } : {})
+                })
+            });
 
-            const { suggestions } = await google.maps.places.AutocompleteSuggestion.fetchAutocompleteSuggestions(request);
-            autocompleteCache.set(cacheKey, suggestions || []);
+            if (res.status === 503) {
+                applySearchQuotaExhaustedState(true);
+                return;
+            }
+
+            if (res.status === 429) {
+                const dict = getDict();
+                if (window.showToast) window.showToast(dict.toastHourlyLimit || 'Search limit reached', 'warn');
+                if (requestId === latestSearchRequestId) hideDropdown();
+                return;
+            }
+
+            if (!res.ok) {
+                if (requestId === latestSearchRequestId) hideDropdown();
+                return;
+            }
+
+            const data = await res.json();
+            if (data && data.quotaExhausted) {
+                applySearchQuotaExhaustedState(true);
+                return;
+            }
+            const suggestions = Array.isArray(data && data.suggestions) ? data.suggestions : [];
+            autocompleteCache.set(cacheKey, suggestions);
             const latestInputEl = document.getElementById('businessSearchInput');
             if (requestId !== latestSearchRequestId || (latestInputEl && latestInputEl.value.trim() !== trimmed)) {
                 return;
             }
-            renderSuggestions(suggestions || []);
+            renderSuggestions(suggestions);
         } catch (err) {
             if (requestId === latestSearchRequestId) {
                 console.warn('Autocomplete fetch error:', err);
@@ -245,12 +277,19 @@
     }
 
     function getPredictionStrings(pred) {
-        const mainText = (pred.mainText && typeof pred.mainText.text === 'string')
-            ? pred.mainText.text
-            : ((pred.text && typeof pred.text.text === 'string') ? pred.text.text : String(pred.mainText || pred.text || ''));
-        const secondaryText = (pred.secondaryText && typeof pred.secondaryText.text === 'string')
-            ? pred.secondaryText.text
-            : '';
+        const structured = pred && pred.structuredFormat ? pred.structuredFormat : null;
+        const mainText = (structured && structured.mainText && typeof structured.mainText.text === 'string')
+            ? structured.mainText.text
+            : ((pred && pred.mainText && typeof pred.mainText.text === 'string')
+                ? pred.mainText.text
+                : ((pred && pred.text && typeof pred.text.text === 'string')
+                    ? pred.text.text
+                    : String((pred && (pred.mainText || pred.text)) || '')));
+        const secondaryText = (structured && structured.secondaryText && typeof structured.secondaryText.text === 'string')
+            ? structured.secondaryText.text
+            : ((pred && pred.secondaryText && typeof pred.secondaryText.text === 'string')
+                ? pred.secondaryText.text
+                : '');
         return { mainText, secondaryText };
     }
 
@@ -414,8 +453,9 @@
             if (tabLinkMode) tabLinkMode.classList.remove('active');
             if (modeSearchContent) modeSearchContent.classList.add('active');
             if (modeLinkContent) modeLinkContent.classList.remove('active');
-            if (businessSearchInput && (!window.isTouchDevice || !window.isTouchDevice())) businessSearchInput.focus();
+            if (businessSearchInput && (!window.isTouchDevice || !window.isTouchDevice()) && !searchQuotaExhausted) businessSearchInput.focus();
             initGoogleMapsPlaces();
+            checkSearchQuotaStatus();
         }
 
         if (modeStage && prevHeight > 0) {

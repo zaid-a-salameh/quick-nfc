@@ -36,7 +36,7 @@ class _InspectorFakeHardwareBridge extends HardwareBridgeService {
   Future<bool> isNetworkConnected() async => true;
 
   @override
-  Future<String> getAppVersion() async => '2.2.0';
+  Future<String> getAppVersion() async => '2.2.5';
 
   @override
   Future<void> triggerLightHaptic() async {}

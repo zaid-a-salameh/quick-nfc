@@ -38,6 +38,7 @@ object NfcChipCatalog {
         0x10 to "LG",
         0x16 to "EM Microelectronic",
         0x1D to "Fudan Microelectronics",
+        0x25 to "Silicon Craft",
         0x2B to "Broadcom",
         0x33 to "Sony",
         0x48 to "AMS",
@@ -45,7 +46,9 @@ object NfcChipCatalog {
     )
 
     fun lookupManufacturerByUid(uid: ByteArray): String {
-        if (uid.isEmpty()) return ""
+        // Per ISO/IEC 14443-3A, only 7-byte (double-size) and 10-byte (triple-size) UIDs
+        // encode the IC manufacturer ID in UID0; 4-byte UIDs (including 0x08 Random UID) do not.
+        if (uid.size != 7 && uid.size != 10) return ""
         val code = uid[0].toInt() and 0xFF
         return MANUFACTURER_MAP[code] ?: ""
     }
@@ -114,7 +117,12 @@ object NfcChipCatalog {
                 }
                 0x11 -> {
                     if (protocolType == 0x05) {
-                        ChipProfile("NXP", "NTAG 424 DNA", 416)
+                        val dnaName = if (prodSubtype == 0x04 || prodSubtype == 0x05) {
+                            "NTAG 424 DNA TT"
+                        } else {
+                            "NTAG 424 DNA"
+                        }
+                        ChipProfile("NXP", dnaName, 416)
                     } else {
                         ChipProfile("NXP", "NTAG215", 540, 135, 4, auth0Page = 131, accessPage = 132, supportsReadSig = true)
                     }
@@ -155,12 +163,13 @@ object NfcChipCatalog {
                     accessPage = 38,
                     supportsReadSig = true
                 )
-                0x0F -> ChipProfile("NXP", "MIFARE Ultralight AES", 224, 56, 4, supportsReadSig = true)
+                0x0F -> ChipProfile("NXP", "MIFARE Ultralight AES", 224, 56, 4, supportsReadSig = false)
                 else -> ChipProfile("NXP", "MIFARE Ultralight")
             }
 
             0x01 -> {
                 val evLabel = when (majorVer) {
+                    0x00 -> "D40"
                     0x01 -> "EV1"
                     0x12 -> "EV2"
                     0x33 -> "EV3"
@@ -178,8 +187,22 @@ object NfcChipCatalog {
                 ChipProfile("NXP", parts.joinToString(" "), totalBytes = sizeLabel.second)
             }
 
+            0x08 -> ChipProfile(
+                "NXP",
+                "MIFARE DESFire Light",
+                totalBytes = if (storageSize == 0x10) 640 else null
+            )
+
             else -> null
         }
+    }
+
+    private fun isMifarePlusAts(ats: ByteArray?): Boolean {
+        if (ats == null || ats.size < 4) return false
+        return (ats[0].toInt() and 0xFF) == 0xC1 &&
+            (ats[1].toInt() and 0xFF) == 0x05 &&
+            (ats[2].toInt() and 0xFF) == 0x2F &&
+            (ats[3].toInt() and 0xFF) == 0x2F
     }
 
     fun identifyFallback(
@@ -189,7 +212,9 @@ object NfcChipCatalog {
         sakInt: Int?,
         ndefMaxSize: Int?,
         nfcvBlockCount: Int? = null,
-        nfcvBlockSize: Int? = null
+        nfcvBlockSize: Int? = null,
+        atsBytes: ByteArray? = null,
+        nfcfSystemCode: ByteArray? = null
     ): ChipProfile {
         val uid = tag.id ?: ByteArray(0)
         val uidMfr = if (techNames.contains("NfcV")) {
@@ -241,21 +266,40 @@ object NfcChipCatalog {
             } catch (_: Exception) {
                 null
             }
-            return if (ul?.type == MifareUltralight.TYPE_ULTRALIGHT_C) {
-                ChipProfile(uidMfr.ifEmpty { "NXP" }, "Mifare Ultralight C (Ultralight C)")
-            } else {
-                ChipProfile(uidMfr.ifEmpty { "NXP" }, "Mifare Ultralight (Ultralight)")
+            return when {
+                ul?.type == MifareUltralight.TYPE_ULTRALIGHT_C -> ChipProfile(
+                    uidMfr.ifEmpty { "NXP" },
+                    "MIFARE Ultralight C",
+                    totalBytes = 192,
+                    pageCount = 48,
+                    pageSize = 4
+                )
+                uidMfr == "STMicroelectronics" -> ChipProfile(
+                    "STMicroelectronics",
+                    "ST25TN (Type 2)"
+                )
+                uidMfr.isNotEmpty() && uidMfr != "NXP" -> ChipProfile(
+                    uidMfr,
+                    "NFC Forum Type 2 Tag"
+                )
+                else -> ChipProfile(uidMfr.ifEmpty { "NXP" }, "MIFARE Ultralight")
             }
         }
 
         // IsoDep (ISO 14443-4 Bank / ID / Transit / Smart Cards)
         if (techNames.contains("IsoDep")) {
+            val mifarePlusAts = isMifarePlusAts(atsBytes)
             return when {
-                sakInt == 0x20 && atqaInt == 0x0044 -> ChipProfile("NXP", "Mifare Plus")
-                sakInt == 0x20 && atqaInt == 0x0344 -> ChipProfile("NXP", "Mifare DESFire")
-                sakInt == 0x20 && atqaInt == 0x0004 -> ChipProfile("NXP", "SmartMX / Mifare Plus")
-                sakInt == 0x28 -> ChipProfile("NXP", "JCOP / SmartMX (Mifare 1K)")
-                sakInt == 0x38 -> ChipProfile("NXP", "JCOP / SmartMX (Mifare 4K)")
+                sakInt == 0x20 && atqaInt == 0x0044 && (uidMfr == "NXP" || mifarePlusAts) ->
+                    ChipProfile("NXP", "MIFARE Plus")
+                sakInt == 0x20 && atqaInt == 0x0004 && (uidMfr == "NXP" || mifarePlusAts) ->
+                    ChipProfile("NXP", "SmartMX / MIFARE Plus")
+                sakInt == 0x20 && atqaInt == 0x0344 ->
+                    ChipProfile(uidMfr.ifEmpty { "NXP" }, "MIFARE DESFire")
+                sakInt == 0x28 && (uidMfr == "NXP" || uidMfr.isEmpty()) ->
+                    ChipProfile("NXP", "JCOP / SmartMX (MIFARE 1K)")
+                sakInt == 0x38 && (uidMfr == "NXP" || uidMfr.isEmpty()) ->
+                    ChipProfile("NXP", "JCOP / SmartMX (MIFARE 4K)")
                 else -> ChipProfile(uidMfr, "ISO 14443-4 Smart Card")
             }
         }
@@ -267,14 +311,26 @@ object NfcChipCatalog {
             } else {
                 null
             }
-            val chipName = when {
-                uid.size >= 8 && (uid[6].toInt() and 0xFF) == 0x04 -> when (totalBytes) {
-                    112 -> "ICODE SLIX"
-                    320 -> "ICODE SLIX2"
-                    else -> "ICODE SLI / SLIX"
+            val icType = if (uid.size >= 8) (uid[5].toInt() and 0xFF) else -1
+            val mfrCode = if (uid.size >= 8) (uid[6].toInt() and 0xFF) else -1
+            val chipName = when (mfrCode) {
+                0x04 -> when (icType) {
+                    0x01 -> if (totalBytes == 320) "ICODE SLIX2" else "ICODE SLIX"
+                    0x02 -> "ICODE SLIX-S"
+                    0x03 -> "ICODE SLIX-L"
+                    0x04 -> "ICODE DNA"
+                    else -> when (totalBytes) {
+                        112 -> "ICODE SLIX"
+                        320 -> "ICODE SLIX2"
+                        else -> "ICODE SLI / SLIX"
+                    }
                 }
-                uid.size >= 8 && (uid[6].toInt() and 0xFF) == 0x02 -> "ST25TV (ISO 15693)"
-                uid.size >= 8 && (uid[6].toInt() and 0xFF) == 0x07 -> "Tag-it HF-I"
+                0x02 -> when (icType) {
+                    in 0x24..0x27 -> "ST25DV (ISO 15693)"
+                    0x23, 0x08 -> "ST25TV (ISO 15693)"
+                    else -> "ST25 (ISO 15693)"
+                }
+                0x07 -> "Tag-it HF-I"
                 else -> "ISO 15693 Tag"
             }
             return ChipProfile(
@@ -288,7 +344,14 @@ object NfcChipCatalog {
 
         // NfcF (FeliCa)
         if (techNames.contains("NfcF")) {
-            return ChipProfile("Sony", "FeliCa / FeliCa Lite-S")
+            val scHigh = nfcfSystemCode?.getOrNull(0)?.toInt()?.and(0xFF)
+            val scLow = nfcfSystemCode?.getOrNull(1)?.toInt()?.and(0xFF)
+            val felicaName = when {
+                scHigh == 0x88 && scLow == 0xB4 -> "FeliCa Lite / Lite-S"
+                scHigh == 0x12 && scLow == 0xFC -> "NFC Forum Type 3 (FeliCa)"
+                else -> "FeliCa"
+            }
+            return ChipProfile("Sony", felicaName)
         }
 
         // NfcB
@@ -298,14 +361,31 @@ object NfcChipCatalog {
 
         // NfcA generic SAK lookup
         if (techNames.contains("NfcA")) {
-            val genericName = when (sakInt) {
-                0x00 -> "Ultralight / NTAG Type 2"
-                0x08 -> "MIFARE Classic 1K Compatible"
-                0x09 -> "MIFARE Mini Compatible"
-                0x18 -> "MIFARE Classic 4K Compatible"
-                else -> "ISO 14443-3A Tag"
+            return when (sakInt) {
+                0x00 -> ChipProfile(uidMfr, "Ultralight / NTAG Type 2")
+                0x08 -> ChipProfile(
+                    uidMfr,
+                    "MIFARE Classic 1K Compatible",
+                    totalBytes = 1024,
+                    sectorCount = 16,
+                    blockCount = 64
+                )
+                0x09 -> ChipProfile(
+                    uidMfr,
+                    "MIFARE Mini Compatible",
+                    totalBytes = 320,
+                    sectorCount = 5,
+                    blockCount = 20
+                )
+                0x18 -> ChipProfile(
+                    uidMfr,
+                    "MIFARE Classic 4K Compatible",
+                    totalBytes = 4096,
+                    sectorCount = 40,
+                    blockCount = 256
+                )
+                else -> ChipProfile(uidMfr, "ISO 14443-3A Tag")
             }
-            return ChipProfile(uidMfr, genericName)
         }
 
         return ChipProfile(uidMfr, "Unknown NFC Tag")

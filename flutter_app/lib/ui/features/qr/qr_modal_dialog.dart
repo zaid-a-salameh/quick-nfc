@@ -16,6 +16,8 @@ import '../../core/widgets/pressable_scale.dart';
 enum QrModalTheme {
   review,
   wifi,
+  link,
+  text,
 }
 
 Future<void> showQrCodeModal({
@@ -78,6 +80,24 @@ class _QrModalDialogState extends State<QrModalDialog> {
   bool _saving = false;
 
   bool get _isWifi => widget.theme == QrModalTheme.wifi;
+
+  String _resolveTitle(AppLocalizations l10n) {
+    return switch (widget.theme) {
+      QrModalTheme.wifi => l10n.wifiQrModalTitle,
+      QrModalTheme.link => l10n.qrModalTitleLink,
+      QrModalTheme.text => l10n.qrModalTitleText,
+      QrModalTheme.review => l10n.qrModalTitle,
+    };
+  }
+
+  String _resolveDesc(AppLocalizations l10n) {
+    return switch (widget.theme) {
+      QrModalTheme.wifi => l10n.wifiQrModalDesc,
+      QrModalTheme.link => l10n.qrModalDescLink,
+      QrModalTheme.text => l10n.qrModalDescText,
+      QrModalTheme.review => l10n.qrModalDesc,
+    };
+  }
 
   Future<Uint8List?> _renderHighResQrPng() async {
     try {
@@ -228,7 +248,7 @@ class _QrModalDialogState extends State<QrModalDialog> {
                   ),
                   const SizedBox(height: 14),
                   Text(
-                    _isWifi ? l10n.wifiQrModalTitle : l10n.qrModalTitle,
+                    _resolveTitle(l10n),
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: AppColors.textPrimary,
@@ -238,7 +258,7 @@ class _QrModalDialogState extends State<QrModalDialog> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    _isWifi ? l10n.wifiQrModalDesc : l10n.qrModalDesc,
+                    _resolveDesc(l10n),
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: AppColors.textSub,

@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 
+import 'input_content_classifier.dart';
+
 class ShortUrlResolution {
   const ShortUrlResolution({
     this.resolvedText,
@@ -17,6 +19,7 @@ class DirectUrlAnalysis {
     this.locationUrl,
     this.placeId,
     this.isConvertedMapsPlace = false,
+    this.contentKind = InputContentKind.empty,
     this.errorType,
   });
 
@@ -24,6 +27,7 @@ class DirectUrlAnalysis {
   final String? locationUrl;
   final String? placeId;
   final bool isConvertedMapsPlace;
+  final InputContentKind contentKind;
   final DirectUrlError? errorType;
 }
 
@@ -228,87 +232,90 @@ class UrlConverterService {
     bool explicitConvertAction = false,
   }) async {
     final text = rawInput.trim();
-    if (text.isEmpty) {
+    final kind = InputContentClassifier.classify(text);
+    if (kind == InputContentKind.empty) {
       return const DirectUrlAnalysis(
         reviewUrl: null,
+        contentKind: InputContentKind.empty,
         errorType: DirectUrlError.empty,
       );
     }
 
-    // 1. Existing 5-star Google review link
-    if (RegExp(r'writereview\?placeid=', caseSensitive: false).hasMatch(text)) {
-      final pid = parsePlaceIdFromText(text);
-      final locUrl = pid != null ? buildLocationUrl(pid) : null;
-      return DirectUrlAnalysis(
-        reviewUrl: text,
-        locationUrl: locUrl,
-        placeId: pid,
-      );
-    }
-
-    // 2. Raw Google Maps share link or direct Place ID / feature ID
-    final immediatePid = parsePlaceIdFromText(text);
-    final isMaps = isGoogleMapsUrl(text);
-
-    if (immediatePid != null) {
-      final reviewUrl = buildReviewUrl(immediatePid);
-      final locationUrl = isMaps ? text : buildLocationUrl(immediatePid);
-      return DirectUrlAnalysis(
-        reviewUrl: reviewUrl,
-        locationUrl: locationUrl,
-        placeId: immediatePid,
-        isConvertedMapsPlace: true,
-      );
-    }
-
-    if (isMaps) {
-      if (isMapsShortLink(text)) {
-        final resolution =
-            await resolveShortenedUrl(text, isOnline: isOnline);
-        if (resolution.noInternet) {
-          return const DirectUrlAnalysis(
-            reviewUrl: null,
-            errorType: DirectUrlError.noInternet,
-          );
-        }
-        final resolvedPid = parsePlaceIdFromText(resolution.resolvedText);
-        if (resolvedPid != null) {
-          return DirectUrlAnalysis(
-            reviewUrl: buildReviewUrl(resolvedPid),
-            locationUrl: text,
-            placeId: resolvedPid,
-            isConvertedMapsPlace: true,
-          );
-        }
+    if (kind == InputContentKind.mapsPlace) {
+      // 1. Existing 5-star Google review link
+      if (RegExp(r'writereview\?placeid=', caseSensitive: false)
+          .hasMatch(text)) {
+        final pid = parsePlaceIdFromText(text);
+        final locUrl = pid != null ? buildLocationUrl(pid) : null;
+        return DirectUrlAnalysis(
+          reviewUrl: text,
+          locationUrl: locUrl,
+          placeId: pid,
+          contentKind: InputContentKind.mapsPlace,
+        );
       }
 
+      // 2. Raw Google Maps share link or direct Place ID / feature ID
+      final immediatePid = parsePlaceIdFromText(text);
+      final isMaps = isGoogleMapsUrl(text);
+
+      if (immediatePid != null) {
+        final reviewUrl = buildReviewUrl(immediatePid);
+        final locationUrl = isMaps ? text : buildLocationUrl(immediatePid);
+        return DirectUrlAnalysis(
+          reviewUrl: reviewUrl,
+          locationUrl: locationUrl,
+          placeId: immediatePid,
+          isConvertedMapsPlace: true,
+          contentKind: InputContentKind.mapsPlace,
+        );
+      }
+
+      if (isMaps) {
+        if (isMapsShortLink(text)) {
+          final resolution =
+              await resolveShortenedUrl(text, isOnline: isOnline);
+          if (resolution.noInternet) {
+            return const DirectUrlAnalysis(
+              reviewUrl: null,
+              contentKind: InputContentKind.mapsPlace,
+              errorType: DirectUrlError.noInternet,
+            );
+          }
+          final resolvedPid = parsePlaceIdFromText(resolution.resolvedText);
+          if (resolvedPid != null) {
+            return DirectUrlAnalysis(
+              reviewUrl: buildReviewUrl(resolvedPid),
+              locationUrl: text,
+              placeId: resolvedPid,
+              isConvertedMapsPlace: true,
+              contentKind: InputContentKind.mapsPlace,
+            );
+          }
+        }
+
+        return DirectUrlAnalysis(
+          reviewUrl: null,
+          contentKind: InputContentKind.mapsPlace,
+          errorType: isOnline
+              ? DirectUrlError.invalidPlaceId
+              : DirectUrlError.noInternet,
+        );
+      }
+    }
+
+    // 3. Standalone URL (website, digital menu, tel:, mailto:, etc.)
+    if (kind == InputContentKind.url) {
       return DirectUrlAnalysis(
-        reviewUrl: null,
-        errorType:
-            isOnline ? DirectUrlError.invalidPlaceId : DirectUrlError.noInternet,
+        reviewUrl: InputContentClassifier.normalizeUrl(text),
+        contentKind: InputContentKind.url,
       );
     }
 
-    // 3. Custom external URL (website, digital menu, social profile, etc.)
-    if (RegExp(r'^https?:\/\/', caseSensitive: false).hasMatch(text) ||
-        (!text.contains(' ') && text.contains('.'))) {
-      final normalizedUrl =
-          RegExp(r'^https?:\/\/', caseSensitive: false).hasMatch(text)
-              ? text
-              : 'https://$text';
-      return DirectUrlAnalysis(
-        reviewUrl: normalizedUrl,
-      );
-    }
-
-    if (explicitConvertAction) {
-      return DirectUrlAnalysis(
-        reviewUrl: null,
-        errorType:
-            isOnline ? DirectUrlError.invalidPlaceId : DirectUrlError.noInternet,
-      );
-    }
-
-    return const DirectUrlAnalysis(reviewUrl: null);
+    // 4. Plain text or mixed prose + link (written as NDEF RTD_TEXT)
+    return DirectUrlAnalysis(
+      reviewUrl: text,
+      contentKind: kind,
+    );
   }
 }

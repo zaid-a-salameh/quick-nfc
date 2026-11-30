@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../../data/services/input_content_classifier.dart';
 import '../../../../domain/models/link_mode_state.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/icons/app_svg_icons.dart';
@@ -241,18 +242,43 @@ class _MainInputCardState extends State<MainInputCard> {
   ) {
     final ambientDirection = Directionality.of(context);
 
-    return Column(
+    return ValueListenableBuilder<TextEditingValue>(
       key: const ValueKey<AppInputMode>(AppInputMode.link),
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        ValueListenableBuilder<TextEditingValue>(
-          valueListenable: vm.urlController,
-          builder: (context, value, _) {
-            final hasText = value.text.trim().isNotEmpty;
-            final inputDirection =
-                _resolveInputDirection(value.text, ambientDirection);
+      valueListenable: vm.urlController,
+      builder: (context, value, _) {
+        final hasText = value.text.isNotEmpty;
+        final detectedKind = InputContentClassifier.classify(value.text);
+        final inputDirection =
+            _resolveInputDirection(value.text, ambientDirection);
 
-            return Container(
+        final (String buttonLabel, Widget buttonIcon) = switch (detectedKind) {
+          InputContentKind.mapsPlace => (
+              l10n.actionConvertMaps,
+              AppSvgIcons.placePin(size: 19, color: Colors.white),
+            ),
+          InputContentKind.url => (
+              l10n.actionPrepareLink,
+              AppSvgIcons.linkChain(size: 19, color: Colors.white),
+            ),
+          InputContentKind.mixedText => (
+              l10n.actionPrepareText,
+              const Icon(Icons.article_outlined, size: 19, color: Colors.white),
+            ),
+          InputContentKind.plainText => (
+              l10n.actionPrepareText,
+              const Icon(Icons.notes_rounded, size: 19, color: Colors.white),
+            ),
+          InputContentKind.empty => (
+              l10n.convertBtn,
+              AppSvgIcons.linkChain(size: 19, color: Colors.white),
+            ),
+        };
+
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
                 color: AppColors.inputBg,
@@ -260,6 +286,7 @@ class _MainInputCardState extends State<MainInputCard> {
                 border: Border.all(color: AppColors.borderGlass),
               ),
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: <Widget>[
                   if (hasText)
                     PressableScale(
@@ -284,28 +311,26 @@ class _MainInputCardState extends State<MainInputCard> {
                           ),
                         ),
                       ),
-                    ),
+                    )
+                  else
+                    const SizedBox.shrink(),
                   Expanded(
+                    key: const ValueKey<String>('direct_url_field_slot'),
                     child: TextField(
                       key: const Key('input_direct_url'),
                       focusNode: _urlFocusNode,
                       controller: vm.urlController,
                       textDirection: inputDirection,
-                      keyboardType: TextInputType.url,
-                      textInputAction: TextInputAction.go,
+                      keyboardType: TextInputType.multiline,
+                      textInputAction: TextInputAction.newline,
+                      minLines: 1,
+                      maxLines: 5,
                       onTapOutside: (_) {
                         _urlFocusNode.unfocus();
                         FocusManager.instance.primaryFocus?.unfocus();
                       },
                       onChanged: (val) =>
                           vm.onDirectUrlChanged(val, l10n: l10n),
-                      onSubmitted: (_) {
-                        _urlFocusNode.unfocus();
-                        FocusScope.of(context).unfocus();
-                        FocusManager.instance.primaryFocus?.unfocus();
-                        SystemChannels.textInput.invokeMethod('TextInput.hide');
-                        vm.convertDirectUrl(l10n: l10n);
-                      },
                       style: TextStyle(
                         color: AppColors.textPrimary,
                         fontSize: 14.2,
@@ -327,103 +352,107 @@ class _MainInputCardState extends State<MainInputCard> {
                       ),
                     ),
                   ),
-                  PressableScale(
-                    key: const Key('btn_paste_url'),
-                    onTap: () {
-                      _urlFocusNode.unfocus();
-                      FocusScope.of(context).unfocus();
-                      FocusManager.instance.primaryFocus?.unfocus();
-                      SystemChannels.textInput.invokeMethod('TextInput.hide');
-                      vm.pasteFromClipboard(l10n);
-                    },
-                    child: Container(
-                      height: 34,
-                      padding: const EdgeInsets.symmetric(horizontal: 11),
-                      decoration: BoxDecoration(
-                        color: AppColors.primary.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: AppColors.primaryLight.withValues(alpha: 0.30),
+                  if (!hasText)
+                    PressableScale(
+                      key: const Key('btn_paste_url'),
+                      onTap: () {
+                        _urlFocusNode.unfocus();
+                        FocusScope.of(context).unfocus();
+                        FocusManager.instance.primaryFocus?.unfocus();
+                        SystemChannels.textInput.invokeMethod('TextInput.hide');
+                        vm.pasteFromClipboard(l10n);
+                      },
+                      child: Container(
+                        height: 34,
+                        padding: const EdgeInsets.symmetric(horizontal: 11),
+                        decoration: BoxDecoration(
+                          color: AppColors.primary.withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color:
+                                AppColors.primaryLight.withValues(alpha: 0.30),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            AppSvgIcons.clipboardPaste(
+                              size: 14,
+                              color: AppColors.primaryLight,
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              l10n.pasteBtn,
+                              style: TextStyle(
+                                color: AppColors.primaryLight,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          AppSvgIcons.clipboardPaste(
-                            size: 14,
-                            color: AppColors.primaryLight,
-                          ),
-                          const SizedBox(width: 5),
-                          Text(
-                            l10n.pasteBtn,
-                            style: TextStyle(
-                              color: AppColors.primaryLight,
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+                    )
+                  else
+                    const SizedBox.shrink(),
                 ],
               ),
-            );
-          },
-        ),
-        const SizedBox(height: 12),
-        PressableScale(
-          key: const Key('btn_convert_link'),
-          enabled: !vm.isResolvingLink,
-          onTap: () {
-            _urlFocusNode.unfocus();
-            FocusScope.of(context).unfocus();
-            FocusManager.instance.primaryFocus?.unfocus();
-            SystemChannels.textInput.invokeMethod('TextInput.hide');
-            vm.convertDirectUrl(l10n: l10n);
-          },
-          child: Container(
-            width: double.infinity,
-            height: 50,
-            decoration: BoxDecoration(
-              gradient: AppColors.primaryGradient,
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: <BoxShadow>[
-                BoxShadow(
-                  color: AppColors.primary.withValues(alpha: 0.36),
-                  blurRadius: 18,
-                  offset: const Offset(0, 6),
-                ),
-              ],
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: <Widget>[
-                if (vm.isResolvingLink)
-                  const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.2,
-                      color: Colors.white,
+            const SizedBox(height: 12),
+            PressableScale(
+              key: const Key('btn_convert_link'),
+              enabled: !vm.isResolvingLink,
+              onTap: () {
+                _urlFocusNode.unfocus();
+                FocusScope.of(context).unfocus();
+                FocusManager.instance.primaryFocus?.unfocus();
+                SystemChannels.textInput.invokeMethod('TextInput.hide');
+                vm.convertDirectUrl(l10n: l10n);
+              },
+              child: Container(
+                width: double.infinity,
+                height: 50,
+                decoration: BoxDecoration(
+                  gradient: AppColors.primaryGradient,
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: <BoxShadow>[
+                    BoxShadow(
+                      color: AppColors.primary.withValues(alpha: 0.36),
+                      blurRadius: 18,
+                      offset: const Offset(0, 6),
                     ),
-                  )
-                else
-                  AppSvgIcons.linkChain(size: 19, color: Colors.white),
-                const SizedBox(width: 8),
-                Text(
-                  vm.isResolvingLink ? l10n.resolvingBtn : l10n.convertBtn,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                  ),
+                  ],
                 ),
-              ],
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: <Widget>[
+                    if (vm.isResolvingLink)
+                      const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.2,
+                          color: Colors.white,
+                        ),
+                      )
+                    else
+                      buttonIcon,
+                    const SizedBox(width: 8),
+                    Text(
+                      vm.isResolvingLink ? l10n.resolvingBtn : buttonLabel,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
-          ),
-        ),
-      ],
+          ],
+        );
+      },
     );
   }
 
@@ -495,106 +524,176 @@ class _MainInputCardState extends State<MainInputCard> {
         child: ValueListenableBuilder<TextEditingValue>(
           valueListenable: vm.searchController,
           builder: (context, value, _) {
-            final hasText = value.text.trim().isNotEmpty;
-            return TapRegion(
-              groupId: _searchTapRegionGroup,
-              child: Container(
-                key: _searchBoxKey,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                decoration: BoxDecoration(
-                  color: AppColors.inputBg,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: vm.isDropdownOpen
-                        ? AppColors.primaryLight.withValues(alpha: 0.45)
-                        : AppColors.borderGlass,
-                  ),
-                ),
-                child: Row(
-                  children: <Widget>[
-                    AppSvgIcons.searchMagnifier(
-                      size: 18,
-                      color: AppColors.primaryLight,
+            final isQuotaExhausted = vm.isSearchQuotaExhausted;
+            final hasText = value.text.trim().isNotEmpty && !isQuotaExhausted;
+            final searchBg = isQuotaExhausted
+                ? (AppColors.isLight
+                    ? const Color(0xFFE7E5E4)
+                    : const Color(0x991C1917))
+                : AppColors.inputBg;
+            final searchBorder = isQuotaExhausted
+                ? AppColors.borderGlass
+                : (vm.isDropdownOpen
+                    ? AppColors.primaryLight.withValues(alpha: 0.45)
+                    : AppColors.borderGlass);
+
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                TapRegion(
+                  groupId: _searchTapRegionGroup,
+                  child: Container(
+                    key: _searchBoxKey,
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: searchBg,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: searchBorder),
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: TextField(
-                        key: const Key('input_business_search'),
-                        groupId: _searchTapRegionGroup,
-                        focusNode: _searchFocusNode,
-                        controller: vm.searchController,
-                        textDirection: _resolveInputDirection(
-                          value.text,
-                          Directionality.of(context),
+                    child: Row(
+                      children: <Widget>[
+                        AppSvgIcons.searchMagnifier(
+                          size: 18,
+                          color: isQuotaExhausted
+                              ? AppColors.textMuted.withValues(alpha: 0.55)
+                              : AppColors.primaryLight,
                         ),
-                        textInputAction: TextInputAction.search,
-                        onTapOutside: (_) {
-                          _searchFocusNode.unfocus();
-                          FocusManager.instance.primaryFocus?.unfocus();
-                        },
-                        onChanged: (val) =>
-                            vm.onSearchQueryChanged(val, l10n: l10n),
-                        onSubmitted: (_) {
-                          _searchFocusNode.unfocus();
-                          FocusManager.instance.primaryFocus?.unfocus();
-                        },
-                        style: TextStyle(
-                          color: AppColors.textPrimary,
-                          fontSize: 14.2,
-                          fontWeight: FontWeight.w500,
-                        ),
-                        decoration: InputDecoration(
-                          hintText: l10n.searchPlaceholder,
-                          hintStyle: TextStyle(
-                            color: AppColors.textMuted,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
+                        const SizedBox(width: 10),
+                        Expanded(
+                          key: const ValueKey<String>(
+                            'business_search_field_slot',
                           ),
-                          border: InputBorder.none,
-                          isDense: true,
-                          contentPadding:
-                              const EdgeInsets.symmetric(vertical: 12),
-                        ),
-                      ),
-                    ),
-                    if (vm.isSearchingPlaces) ...<Widget>[
-                      SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: AppColors.primaryLight,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                    ],
-                    if (hasText)
-                      PressableScale(
-                        key: const Key('btn_clear_search'),
-                        onTap: () {
-                          _searchFocusNode.unfocus();
-                          FocusManager.instance.primaryFocus?.unfocus();
-                          vm.clearSearchInput(l10n: l10n);
-                        },
-                        child: Container(
-                          width: 34,
-                          height: 34,
-                          decoration: BoxDecoration(
-                            color: AppColors.danger.withValues(alpha: 0.14),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Center(
-                            child: AppSvgIcons.trash(
-                              size: 16,
-                              color: AppColors.dangerLight,
+                          child: TextField(
+                            key: const Key('input_business_search'),
+                            groupId: _searchTapRegionGroup,
+                            focusNode: _searchFocusNode,
+                            controller: vm.searchController,
+                            enabled: !isQuotaExhausted,
+                            readOnly: isQuotaExhausted,
+                            textDirection: _resolveInputDirection(
+                              value.text,
+                              Directionality.of(context),
+                            ),
+                            textInputAction: TextInputAction.search,
+                            onTapOutside: (_) {
+                              _searchFocusNode.unfocus();
+                              FocusManager.instance.primaryFocus?.unfocus();
+                            },
+                            onChanged: (val) =>
+                                vm.onSearchQueryChanged(val, l10n: l10n),
+                            onSubmitted: (_) {
+                              _searchFocusNode.unfocus();
+                              FocusManager.instance.primaryFocus?.unfocus();
+                            },
+                            style: TextStyle(
+                              color: isQuotaExhausted
+                                  ? AppColors.textMuted
+                                  : AppColors.textPrimary,
+                              fontSize: 14.2,
+                              fontWeight: FontWeight.w500,
+                            ),
+                            decoration: InputDecoration(
+                              hintText: l10n.searchPlaceholder,
+                              hintStyle: TextStyle(
+                                color: isQuotaExhausted
+                                    ? AppColors.textMuted.withValues(alpha: 0.6)
+                                    : AppColors.textMuted,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w500,
+                              ),
+                              border: InputBorder.none,
+                              isDense: true,
+                              contentPadding:
+                                  const EdgeInsets.symmetric(vertical: 12),
                             ),
                           ),
                         ),
-                      ),
-                  ],
+                        if (!isQuotaExhausted &&
+                            vm.isSearchingPlaces) ...<Widget>[
+                          SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: AppColors.primaryLight,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                        ],
+                        if (hasText)
+                          PressableScale(
+                            key: const Key('btn_clear_search'),
+                            onTap: () {
+                              _searchFocusNode.unfocus();
+                              FocusManager.instance.primaryFocus?.unfocus();
+                              vm.clearSearchInput(l10n: l10n);
+                            },
+                            child: Container(
+                              width: 34,
+                              height: 34,
+                              decoration: BoxDecoration(
+                                color: AppColors.danger.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Center(
+                                child: AppSvgIcons.trash(
+                                  size: 16,
+                                  color: AppColors.dangerLight,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
-              ),
+                if (isQuotaExhausted) ...<Widget>[
+                  const SizedBox(height: 10),
+                  Container(
+                    key: const Key('search_quota_exhausted_banner'),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.danger.withValues(
+                        alpha: AppColors.isLight ? 0.10 : 0.14,
+                      ),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: AppColors.danger.withValues(alpha: 0.42),
+                      ),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Padding(
+                          padding: const EdgeInsets.only(top: 1),
+                          child: Icon(
+                            Icons.info_outline_rounded,
+                            size: 18,
+                            color: AppColors.dangerLight,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            l10n.searchQuotaExhaustedNotice,
+                            style: TextStyle(
+                              color: AppColors.dangerLight,
+                              fontSize: 12.6,
+                              fontWeight: FontWeight.w700,
+                              height: 1.45,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
             );
           },
         ),

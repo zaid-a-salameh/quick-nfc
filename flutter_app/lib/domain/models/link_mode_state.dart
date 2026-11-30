@@ -1,3 +1,6 @@
+import '../../data/services/input_content_classifier.dart';
+import '../../data/services/ndef_size_calculator.dart';
+
 enum AppInputMode {
   link,
   search,
@@ -15,6 +18,7 @@ class ModeResultState {
     this.placeId,
     this.activeType = LinkOutputType.review,
     this.isResultActive = false,
+    this.contentKind = InputContentKind.url,
   });
 
   const ModeResultState.empty()
@@ -22,13 +26,19 @@ class ModeResultState {
         locationUrl = null,
         placeId = null,
         activeType = LinkOutputType.review,
-        isResultActive = false;
+        isResultActive = false,
+        contentKind = InputContentKind.empty;
 
   final String? reviewUrl;
   final String? locationUrl;
   final String? placeId;
   final LinkOutputType activeType;
   final bool isResultActive;
+  final InputContentKind contentKind;
+
+  bool get isTextPayload => contentKind.isTextRecord;
+
+  bool get supportsOpenAndShare => contentKind.supportsOpenAndShare;
 
   bool get canSwitchLinkType =>
       isResultActive &&
@@ -53,12 +63,22 @@ class ModeResultState {
     return RegExp(r'writereview\?placeid=', caseSensitive: false).hasMatch(url);
   }
 
+  int get ndefByteLength {
+    final value = activeUrl;
+    if (value == null || value.isEmpty) return 0;
+    return NdefSizeCalculator.calculateMessageBytes(
+      value,
+      isTextRecord: isTextPayload,
+    );
+  }
+
   ModeResultState copyWith({
     String? reviewUrl,
     String? locationUrl,
     String? placeId,
     LinkOutputType? activeType,
     bool? isResultActive,
+    InputContentKind? contentKind,
     bool clearUrls = false,
   }) {
     if (clearUrls) {
@@ -70,6 +90,7 @@ class ModeResultState {
       placeId: placeId ?? this.placeId,
       activeType: activeType ?? this.activeType,
       isResultActive: isResultActive ?? this.isResultActive,
+      contentKind: contentKind ?? this.contentKind,
     );
   }
 }

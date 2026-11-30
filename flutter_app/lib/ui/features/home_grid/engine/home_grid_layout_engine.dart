@@ -162,10 +162,13 @@ abstract final class HomeGridLayoutEngine {
 
   /// Moves the tile identified by [id] to ([targetCol], [targetRow]).
   ///
-  /// When the target rectangle overlaps exactly one tile with an identical
-  /// `(col, row, colSpan, rowSpan)` footprint, performs a direct 1-to-1 swap.
-  /// Otherwise anchors the moved tile at the clamped coordinates, reflows
-  /// remaining tiles around it, and collapses any completely empty rows.
+  /// - Cross-row drops of narrow (`rowSpan == 1`, `colSpan < 3`) tiles onto a
+  ///   row with enough spare horizontal capacity insert cleanly into the target
+  ///   row at the requested visual slot without kicking existing tiles out.
+  /// - Non-full-width tiles dropped onto an identical footprint perform a
+  ///   direct 1-to-1 swap.
+  /// - Full-width tiles (`3x1`, `3x2`) and all other drops anchor at the
+  ///   clamped coordinates, shift intervening tiles cleanly, and collapse gaps.
   static List<HomeGridTile> moveTile(
     List<HomeGridTile> tiles, {
     required HomeToolId id,
@@ -181,56 +184,205 @@ abstract final class HomeGridLayoutEngine {
     final clampedCol = targetCol.clamp(0, columnCount - moving.colSpan);
     final clampedRow = math.max(0, targetRow);
 
-    final overlapping = tiles
-        .where(
-          (other) =>
-              other.id != id &&
-              other.overlapsRect(clampedCol, clampedRow, moving.span),
-        )
-        .toList(growable: false);
-
-    if (overlapping.length == 1) {
-      final partner = overlapping.single;
-      if (partner.col == clampedCol &&
-          partner.row == clampedRow &&
-          partner.span == moving.span) {
-        final swapped = tiles
-            .map((tile) {
-              if (tile.id == moving.id) {
-                return tile.copyWith(col: partner.col, row: partner.row);
-              }
-              if (tile.id == partner.id) {
-                return tile.copyWith(col: moving.col, row: moving.row);
-              }
-              return tile;
-            })
-            .toList(growable: false);
-        return _finalize(_collapseEmptyRows(swapped));
-      }
+    if (moving.col == clampedCol && moving.row == clampedRow) {
+      return _finalize(_collapseEmptyRows(tiles));
     }
 
     var others = tiles
         .where((other) => other.id != id)
         .toList(growable: false);
+
+    // Branch A: Cross-row insertion into rows with spare horizontal capacity.
+    if (moving.rowSpan == 1 &&
+        moving.colSpan < columnCount &&
+        moving.row != clampedRow) {
+      final inserted = _tryInsertIntoRowWithSpareCapacity(
+        others: others,
+        moving: moving,
+        targetCol: clampedCol,
+        targetRow: clampedRow,
+      );
+      if (inserted != null) {
+        return inserted;
+      }
+    }
+
+    // Branch B: Direct 1-to-1 swap only for non-full-width tiles.
+    if (moving.colSpan < columnCount) {
+      final overlapping = others
+          .where((other) => other.overlapsRect(clampedCol, clampedRow, moving.span))
+          .toList(growable: false);
+
+      if (overlapping.length == 1) {
+        final partner = overlapping.single;
+        if (partner.col == clampedCol &&
+            partner.row == clampedRow &&
+            partner.span == moving.span) {
+          final swapped = tiles
+              .map((tile) {
+                if (tile.id == moving.id) {
+                  return tile.copyWith(col: partner.col, row: partner.row);
+                }
+                if (tile.id == partner.id) {
+                  return tile.copyWith(col: moving.col, row: moving.row);
+                }
+                return tile;
+              })
+              .toList(growable: false);
+          return _finalize(_collapseEmptyRows(swapped));
+        }
+      }
+    }
+
+    // Branch C: Anchored reflow with clean vertical band pull-up.
     if (moving.row < clampedRow) {
       final vacatedBand = !others.any(
         (HomeGridTile t) => t.row < moving.endRow && t.endRow > moving.row,
       );
       if (vacatedBand) {
-        others = others
-            .map((HomeGridTile tile) {
-              if (tile.row >= moving.endRow && tile.row <= clampedRow) {
-                return tile.copyWith(
-                  row: math.max(0, tile.row - moving.rowSpan),
-                );
-              }
-              return tile;
-            })
-            .toList(growable: false);
+        final clampedEndRow = clampedRow + moving.rowSpan;
+        final cleanCut = !others.any(
+          (HomeGridTile t) => t.row < clampedEndRow && t.endRow > clampedEndRow,
+        );
+        if (cleanCut) {
+          others = others
+              .map((HomeGridTile tile) {
+                if (tile.row >= moving.endRow && tile.endRow <= clampedEndRow) {
+                  return tile.copyWith(
+                    row: math.max(0, tile.row - moving.rowSpan),
+                  );
+                }
+                return tile;
+              })
+              .toList(growable: false);
+        }
       }
     }
     final anchored = moving.copyWith(col: clampedCol, row: clampedRow);
     return _placeAnchoredAndReflow(others, anchored);
+  }
+
+  static List<HomeGridTile>? _tryInsertIntoRowWithSpareCapacity({
+    required List<HomeGridTile> others,
+    required HomeGridTile moving,
+    required int targetCol,
+    required int targetRow,
+  }) {
+    final rowTiles = others
+        .where((HomeGridTile t) => targetRow >= t.row && targetRow < t.endRow)
+        .toList(growable: false);
+
+    if (rowTiles.isEmpty) {
+      return null;
+    }
+
+    var usedCols = 0;
+    for (final t in rowTiles) {
+      if (t.row != targetRow || t.rowSpan != 1) {
+        return null;
+      }
+      usedCols += t.colSpan;
+    }
+    if (usedCols + moving.colSpan > columnCount) {
+      return null;
+    }
+
+    final sortedRow = List<HomeGridTile>.of(rowTiles)
+      ..sort((HomeGridTile a, HomeGridTile b) => a.col.compareTo(b.col));
+
+    final List<HomeGridTile> repackedRow;
+    if (moving.colSpan == 1 && sortedRow.length == 2) {
+      final e0 = sortedRow[0];
+      final e1 = sortedRow[1];
+      repackedRow = switch (targetCol) {
+        0 => <HomeGridTile>[
+            moving.copyWith(col: 0, row: targetRow),
+            e0.copyWith(col: 1, row: targetRow),
+            e1.copyWith(col: 2, row: targetRow),
+          ],
+        1 => <HomeGridTile>[
+            e0.copyWith(col: 0, row: targetRow),
+            moving.copyWith(col: 1, row: targetRow),
+            e1.copyWith(col: 2, row: targetRow),
+          ],
+        _ => <HomeGridTile>[
+            e0.copyWith(col: 0, row: targetRow),
+            e1.copyWith(col: 1, row: targetRow),
+            moving.copyWith(col: 2, row: targetRow),
+          ],
+      };
+    } else if (moving.colSpan == 1 &&
+        sortedRow.length == 1 &&
+        sortedRow[0].colSpan == 1) {
+      final e0 = sortedRow[0];
+      if (e0.col != targetCol) {
+        repackedRow = <HomeGridTile>[
+          e0.copyWith(row: targetRow),
+          moving.copyWith(col: targetCol, row: targetRow),
+        ];
+      } else if (targetCol == 0) {
+        repackedRow = <HomeGridTile>[
+          moving.copyWith(col: 0, row: targetRow),
+          e0.copyWith(col: 1, row: targetRow),
+        ];
+      } else if (targetCol == 1) {
+        repackedRow = <HomeGridTile>[
+          e0.copyWith(col: 0, row: targetRow),
+          moving.copyWith(col: 1, row: targetRow),
+        ];
+      } else {
+        repackedRow = <HomeGridTile>[
+          e0.copyWith(col: 1, row: targetRow),
+          moving.copyWith(col: 2, row: targetRow),
+        ];
+      }
+    } else if (moving.colSpan == 1 &&
+        sortedRow.length == 1 &&
+        sortedRow[0].colSpan == 2) {
+      final e0 = sortedRow[0];
+      if (targetCol == 0) {
+        repackedRow = <HomeGridTile>[
+          moving.copyWith(col: 0, row: targetRow),
+          e0.copyWith(col: 1, row: targetRow),
+        ];
+      } else if (targetCol == 2) {
+        repackedRow = <HomeGridTile>[
+          e0.copyWith(col: 0, row: targetRow),
+          moving.copyWith(col: 2, row: targetRow),
+        ];
+      } else if (e0.col == 0) {
+        repackedRow = <HomeGridTile>[
+          e0.copyWith(col: 0, row: targetRow),
+          moving.copyWith(col: 2, row: targetRow),
+        ];
+      } else {
+        repackedRow = <HomeGridTile>[
+          moving.copyWith(col: 0, row: targetRow),
+          e0.copyWith(col: 1, row: targetRow),
+        ];
+      }
+    } else if (moving.colSpan == 2 &&
+        sortedRow.length == 1 &&
+        sortedRow[0].colSpan == 1) {
+      final e0 = sortedRow[0];
+      repackedRow = targetCol == 0
+          ? <HomeGridTile>[
+              moving.copyWith(col: 0, row: targetRow),
+              e0.copyWith(col: 2, row: targetRow),
+            ]
+          : <HomeGridTile>[
+              e0.copyWith(col: 0, row: targetRow),
+              moving.copyWith(col: 1, row: targetRow),
+            ];
+    } else {
+      return null;
+    }
+
+    final combined = <HomeGridTile>[
+      ...others.where((HomeGridTile t) => t.row != targetRow),
+      ...repackedRow,
+    ];
+    return _finalize(_collapseEmptyRows(combined));
   }
 
   /// Resizes the tile identified by [id] to [newSpan], preserving the opposite
@@ -251,8 +403,13 @@ abstract final class HomeGridLayoutEngine {
       return _finalize(tiles);
     }
 
+    final autoSlots = resolveAutoFillHalfSlots(tiles);
+
     var newCol = switch (edge) {
-      ResizeEdge.left => target.endCol - newSpan.colSpan,
+      ResizeEdge.left => (autoSlots[target.id] == 1 &&
+              newSpan.colSpan > target.colSpan)
+          ? columnCount - newSpan.colSpan
+          : target.endCol - newSpan.colSpan,
       ResizeEdge.right || ResizeEdge.top || ResizeEdge.bottom => target.col,
     };
     var newRow = switch (edge) {

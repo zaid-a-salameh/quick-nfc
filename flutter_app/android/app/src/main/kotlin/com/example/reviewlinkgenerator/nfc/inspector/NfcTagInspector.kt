@@ -18,9 +18,17 @@ object NfcTagInspector {
     fun inspect(tag: Tag): Map<String, Any?> {
         val techNames = tag.techList.map { it.substringAfterLast('.') }
         val uid = tag.id ?: ByteArray(0)
-        val serialNumber = uid.joinToString(":") { String.format("%02X", it.toInt() and 0xFF) }
+        val displayUid = if (techNames.contains("NfcV") && uid.size == 8 && (uid[7].toInt() and 0xFF) == 0xE0) {
+            uid.reversedArray()
+        } else {
+            uid
+        }
+        val serialNumber = displayUid.joinToString(":") { String.format("%02X", it.toInt() and 0xFF) }
         val isoStandard = NfcChipCatalog.resolveIsoStandard(techNames)
         val extraRfInfo = linkedMapOf<String, String>()
+        if (techNames.contains("NfcA") && uid.size == 4 && (uid[0].toInt() and 0xFF) == 0x08) {
+            extraRfInfo["UID Type"] = "Random (RID)"
+        }
 
         // 1. Extract passive NDEF metadata first, then attempt a best-effort live read
         var ndefType: String? = null
@@ -248,6 +256,39 @@ object NfcTagInspector {
                         nfcvBlockSize = (sysInfo[offset + 1].toInt() and 0x1F) + 1
                     }
                 }
+                if (nfcvBlockCount == null) {
+                    val extInfo = try {
+                        nfcv.transceive(byteArrayOf(0x02.toByte(), 0x3B.toByte(), 0x7F.toByte()))
+                    } catch (_: TagLostException) {
+                        null
+                    } catch (_: Exception) {
+                        if (uid.size >= 8) {
+                            val addressedExt = ByteArray(11)
+                            addressedExt[0] = 0x22.toByte()
+                            addressedExt[1] = 0x3B.toByte()
+                            addressedExt[2] = 0x7F.toByte()
+                            System.arraycopy(uid, 0, addressedExt, 3, 8)
+                            try {
+                                nfcv.transceive(addressedExt)
+                            } catch (_: Exception) {
+                                null
+                            }
+                        } else {
+                            null
+                        }
+                    }
+                    if (extInfo != null && extInfo.size >= 13 && (extInfo[0].toInt() and 0x01) == 0) {
+                        val infoFlags = extInfo[1].toInt() and 0xFF
+                        var offset = 10 // flags(1) + infoFlags(1) + UID(8)
+                        if ((infoFlags and 0x01) != 0) offset++ // DSFID
+                        if ((infoFlags and 0x02) != 0) offset++ // AFI
+                        if ((infoFlags and 0x04) != 0 && offset + 2 < extInfo.size) {
+                            nfcvBlockCount = ((extInfo[offset].toInt() and 0xFF) or
+                                ((extInfo[offset + 1].toInt() and 0xFF) shl 8)) + 1
+                            nfcvBlockSize = (extInfo[offset + 2].toInt() and 0x1F) + 1
+                        }
+                    }
+                }
             } catch (_: Exception) {
             } finally {
                 try {
@@ -265,7 +306,9 @@ object NfcTagInspector {
             sakInt = sakInt,
             ndefMaxSize = maxBytes,
             nfcvBlockCount = nfcvBlockCount,
-            nfcvBlockSize = nfcvBlockSize
+            nfcvBlockSize = nfcvBlockSize,
+            atsBytes = isoDep?.historicalBytes,
+            nfcfSystemCode = nfcf?.systemCode
         )
 
         val mfr = finalProfile.manufacturer.trim()

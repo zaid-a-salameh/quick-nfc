@@ -30,7 +30,7 @@ List<Widget> buildTileResizeOverlayWidgets({
   required VoidCallback onResizeCancel,
   required VoidCallback onUnpin,
 }) {
-  const handleHitSize = 34.0;
+  const handleHitSize = 44.0;
   const halfHit = handleHitSize / 2;
 
   Widget positionedDot({
@@ -150,29 +150,34 @@ class _ResizeEdgeDot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dotSize = isActive ? 15.0 : 12.0;
+    final pillWidth = _isVertical
+        ? (isActive ? 26.0 : 22.0)
+        : (isActive ? 10.0 : 8.0);
+    final pillHeight = _isVertical
+        ? (isActive ? 10.0 : 8.0)
+        : (isActive ? 26.0 : 22.0);
 
-    final dotVisual = Center(
+    final handleVisual = Center(
       child: AnimatedContainer(
         duration: AppMotion.duration(
           context,
           const Duration(milliseconds: 120),
         ),
         curve: Curves.easeOutCubic,
-        width: dotSize,
-        height: dotSize,
+        width: pillWidth,
+        height: pillHeight,
         decoration: BoxDecoration(
           color: isActive ? Colors.white : AppColors.primaryLight,
-          shape: BoxShape.circle,
+          borderRadius: BorderRadius.circular(999),
           border: Border.all(
             color: isActive ? AppColors.primary : Colors.white,
-            width: isActive ? 2.4 : 2.0,
+            width: isActive ? 2.2 : 1.8,
           ),
           boxShadow: <BoxShadow>[
             BoxShadow(
               color: (isActive ? AppColors.primary : Colors.black)
-                  .withValues(alpha: isActive ? 0.45 : 0.28),
-              blurRadius: isActive ? 8 : 4,
+                  .withValues(alpha: isActive ? 0.50 : 0.30),
+              blurRadius: isActive ? 10 : 5,
               offset: const Offset(0, 1),
             ),
           ],
@@ -180,32 +185,59 @@ class _ResizeEdgeDot extends StatelessWidget {
       ),
     );
 
-    // Axis-specific drag recognizers match Scrollable's kTouchSlop (18px) so
-    // vertical edge handles reliably win against the parent SingleChildScrollView.
-    return _isVertical
-        ? GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            dragStartBehavior: DragStartBehavior.down,
-            onTap: () {},
-            onVerticalDragStart: (DragStartDetails details) =>
-                onResizeStart(visualEdge, details.globalPosition),
-            onVerticalDragUpdate: (DragUpdateDetails details) =>
-                onResizeUpdate(visualEdge, details.globalPosition),
-            onVerticalDragEnd: (_) => onResizeEnd(),
-            onVerticalDragCancel: onResizeCancel,
-            child: dotVisual,
-          )
-        : GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            dragStartBehavior: DragStartBehavior.down,
-            onTap: () {},
-            onHorizontalDragStart: (DragStartDetails details) =>
-                onResizeStart(visualEdge, details.globalPosition),
-            onHorizontalDragUpdate: (DragUpdateDetails details) =>
-                onResizeUpdate(visualEdge, details.globalPosition),
-            onHorizontalDragEnd: (_) => onResizeEnd(),
-            onHorizontalDragCancel: onResizeCancel,
-            child: dotVisual,
-          );
+    // ImmediateMultiDrag claims the gesture arena immediately on pointer down
+    // so parent scrollviews and tile long-press draggers never steal resize drags,
+    // even when finger motion is slightly diagonal.
+    return RawGestureDetector(
+      behavior: HitTestBehavior.opaque,
+      gestures: <Type, GestureRecognizerFactory>{
+        ImmediateMultiDragGestureRecognizer:
+            GestureRecognizerFactoryWithHandlers<
+                ImmediateMultiDragGestureRecognizer>(
+          () => ImmediateMultiDragGestureRecognizer(debugOwner: this),
+          (ImmediateMultiDragGestureRecognizer instance) {
+            instance.onStart = (Offset globalPosition) {
+              onResizeStart(visualEdge, globalPosition);
+              return _ResizeHandleDrag(
+                visualEdge: visualEdge,
+                onUpdate: onResizeUpdate,
+                onEnd: onResizeEnd,
+                onCancel: onResizeCancel,
+              );
+            };
+          },
+        ),
+      },
+      child: handleVisual,
+    );
+  }
+}
+
+class _ResizeHandleDrag implements Drag {
+  const _ResizeHandleDrag({
+    required this.visualEdge,
+    required this.onUpdate,
+    required this.onEnd,
+    required this.onCancel,
+  });
+
+  final ResizeEdge visualEdge;
+  final void Function(ResizeEdge visualEdge, Offset globalPosition) onUpdate;
+  final VoidCallback onEnd;
+  final VoidCallback onCancel;
+
+  @override
+  void update(DragUpdateDetails details) {
+    onUpdate(visualEdge, details.globalPosition);
+  }
+
+  @override
+  void end(DragEndDetails details) {
+    onEnd();
+  }
+
+  @override
+  void cancel() {
+    onCancel();
   }
 }

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:review_link_generator/data/services/hardware_bridge_service.dart';
+import 'package:review_link_generator/data/services/places_autocomplete_service.dart';
 import 'package:review_link_generator/data/services/preferences_service.dart';
 import 'package:review_link_generator/domain/models/app_release_info.dart';
 import 'package:review_link_generator/domain/models/nfc_models.dart';
@@ -16,6 +17,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class FakeHardwareBridgeService extends HardwareBridgeService {
   int startWriteCalls = 0;
+  int startTextWriteCalls = 0;
   int startWifiWriteCalls = 0;
   int startReadCalls = 0;
   int startPermLockCalls = 0;
@@ -25,6 +27,7 @@ class FakeHardwareBridgeService extends HardwareBridgeService {
   int cancelCalls = 0;
 
   String? lastWrittenUrl;
+  String? lastWrittenText;
   String? lastWifiSsid;
   String? lastWifiPassword;
   String? lastWifiEnc;
@@ -46,7 +49,7 @@ class FakeHardwareBridgeService extends HardwareBridgeService {
   Future<bool> isNetworkConnected() async => true;
 
   @override
-  Future<String> getAppVersion() async => '2.2.0';
+  Future<String> getAppVersion() async => '2.2.5';
 
   @override
   Future<void> triggerLightHaptic() async {}
@@ -61,6 +64,13 @@ class FakeHardwareBridgeService extends HardwareBridgeService {
   Future<bool> startNfcWrite(String url) async {
     startWriteCalls++;
     lastWrittenUrl = url;
+    return true;
+  }
+
+  @override
+  Future<bool> startNfcTextWrite(String text) async {
+    startTextWriteCalls++;
+    lastWrittenText = text;
     return true;
   }
 
@@ -530,10 +540,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Version pill is visible with current version v2.2.0
+      // Version pill is visible with current version v2.2.5
       final pillFinder = find.byKey(const Key('btn_check_update'));
       expect(pillFinder, findsOneWidget);
-      expect(find.text('v2.2.0'), findsOneWidget);
+      expect(find.text('v2.2.5'), findsOneWidget);
 
       // Tap pill when no update available -> triggers manual check toast
       await tester.tap(pillFinder);
@@ -547,7 +557,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
 
       // Second toast appears: app is up to date
-      expect(find.text('App is up to date (2.2.0)'), findsOneWidget);
+      expect(find.text('App is up to date (2.2.5)'), findsOneWidget);
       await tester.pump(const Duration(seconds: 3));
 
       // Simulate update detected (starts repeating glow animation)
@@ -997,11 +1007,11 @@ void main() {
       expect(find.text('Español'), findsWidgets);
       expect(find.text('English UI'), findsNothing);
 
-      // 4. Navigate back to Home -> UI is in Spanish ('Enlace directo')
+      // 4. Navigate back to Home -> UI is in Spanish ('Texto o enlace')
       await tester.tap(find.byKey(const Key('btn_settings_back')));
       await tester.pumpAndSettle();
 
-      expect(find.text('Enlace directo'), findsOneWidget);
+      expect(find.text('Texto o enlace'), findsOneWidget);
     },
   );
 
@@ -1227,7 +1237,8 @@ void main() {
         inputFinder,
         'https://maps.google.com/?cid=10255954625207137458',
       );
-      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pump(const Duration(milliseconds: 250));
       // Result card should NOT be active yet
       expect(harness.homeVm.currentResult.isResultActive, isFalse);
 
@@ -1278,16 +1289,16 @@ void main() {
       await tester.pumpAndSettle();
 
       final expectedTabs = <String, String>{
-        'ar': 'وضع الرابط',
-        'en': 'Direct Link',
-        'es': 'Enlace directo',
-        'fr': 'Lien direct',
-        'de': 'Direktlink',
-        'zh': '直达链接',
-        'hi': 'सीधा लिंक',
-        'pt': 'Link direto',
-        'ru': 'Прямая ссылка',
-        'ja': 'ダイレクトリンク',
+        'ar': 'نص أو رابط',
+        'en': 'Text or Link',
+        'es': 'Texto o enlace',
+        'fr': 'Texte ou lien',
+        'de': 'Text / Link',
+        'zh': '文本或链接',
+        'hi': 'टेक्स्ट या लिंक',
+        'pt': 'Texto ou link',
+        'ru': 'Текст / ссылка',
+        'ja': 'テキスト・URL',
       };
 
       for (final entry in expectedTabs.entries) {
@@ -1300,4 +1311,401 @@ void main() {
       }
     },
   );
+
+  testWidgets(
+    'Smart input uses newline Enter key without chips below, hides Open/Share for plain & mixed text, and writes RTD_TEXT vs RTD_URI properly',
+    (WidgetTester tester) async {
+      await tester.binding.setSurfaceSize(const Size(430, 932));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      // Verify placeholders across all 10 locales do not end with "..." or "…".
+      for (final locale in AppLocalizations.supportedLocales) {
+        final l10n = await AppLocalizations.delegate.load(locale);
+        expect(
+          l10n.placeholder.endsWith('...') || l10n.placeholder.endsWith('…'),
+          isFalse,
+          reason: '${locale.languageCode} placeholder ends with ellipsis',
+        );
+        expect(
+          l10n.searchPlaceholder.endsWith('...') ||
+              l10n.searchPlaceholder.endsWith('…'),
+          isFalse,
+          reason: '${locale.languageCode} searchPlaceholder ends with ellipsis',
+        );
+      }
+
+      final harness = await createTestHarness(initialLang: 'en');
+      addTearDown(() {
+        harness.nfcVm.dispose();
+        harness.homeVm.dispose();
+        harness.bridge.dispose();
+      });
+
+      await tester.pumpWidget(
+        ReviewLinkGeneratorApp(
+          preferencesService: harness.prefs,
+          hardwareBridge: harness.bridge,
+          homeViewModel: harness.homeVm,
+          nfcViewModel: harness.nfcVm,
+          enableAutoOnboarding: false,
+          enableStartupUpdateCheck: false,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final inputFinder = find.byKey(const Key('input_direct_url'));
+      final submitBtn = find.byKey(const Key('btn_convert_link'));
+
+      // 1. Input uses multiline newline key (not submit-on-enter) and no type chips are shown below it.
+      final textField = tester.widget<TextField>(inputFinder);
+      expect(textField.keyboardType, equals(TextInputType.multiline));
+      expect(textField.textInputAction, equals(TextInputAction.newline));
+      expect(textField.onSubmitted, isNull);
+      expect(find.byKey(const Key('input_capability_hints')), findsNothing);
+      expect(find.byKey(const Key('input_detected_badge')), findsNothing);
+      expect(find.text('Prepare Content'), findsOneWidget);
+
+      // 2. Typing plain text keeps the area below clean and updates primary button label.
+      await tester.enterText(inputFinder, 'Hello NFC Guests');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('input_capability_hints')), findsNothing);
+      expect(find.byKey(const Key('input_detected_badge')), findsNothing);
+      expect(find.text('Prepare Text'), findsOneWidget);
+
+      await tester.tap(submitBtn);
+      await tester.pumpAndSettle();
+
+      // ResultCard for plain text hides Open & Share, keeps Write/Copy/QR.
+      expect(find.byKey(const Key('result_card')), findsOneWidget);
+      expect(find.text('Text for NFC Card:'), findsOneWidget);
+      expect(find.byKey(const Key('btn_write_nfc')), findsOneWidget);
+      expect(find.byKey(const Key('btn_copy_link')), findsOneWidget);
+      expect(find.byKey(const Key('btn_generate_qr')), findsOneWidget);
+      expect(find.byKey(const Key('btn_open_link')), findsNothing);
+      expect(find.byKey(const Key('btn_share_link')), findsNothing);
+
+      // Tapping Write NFC Card invokes startNfcTextWrite (RTD_TEXT).
+      await tester.tap(find.byKey(const Key('btn_write_nfc')));
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(harness.bridge.startTextWriteCalls, equals(1));
+      expect(harness.bridge.lastWrittenText, equals('Hello NFC Guests'));
+      expect(harness.bridge.startWriteCalls, equals(0));
+      await tester.tap(find.byKey(const Key('btn_nfc_cancel')));
+      await tester.pumpAndSettle();
+
+      // 3. Typing mixed text + Maps link stays mixedText and hides Open & Share.
+      await tester.enterText(
+        inputFinder,
+        'Rate us here\nhttps://maps.app.goo.gl/xyz987',
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('input_detected_badge')), findsNothing);
+      expect(find.text('Prepare Text'), findsOneWidget);
+
+      await tester.tap(submitBtn);
+      await tester.pumpAndSettle();
+      expect(find.text('Text with Link:'), findsOneWidget);
+      expect(find.byKey(const Key('btn_open_link')), findsNothing);
+      expect(find.byKey(const Key('btn_share_link')), findsNothing);
+
+      // 4. Typing a standalone URL adapts button & enables all 5 actions + RTD_URI write.
+      await tester.enterText(inputFinder, 'https://example.com/menu');
+      await tester.pumpAndSettle();
+      expect(find.text('Prepare Link'), findsOneWidget);
+
+      await tester.tap(submitBtn);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('btn_open_link')), findsOneWidget);
+      expect(find.byKey(const Key('btn_share_link')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('btn_write_nfc')));
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(harness.bridge.startWriteCalls, equals(1));
+      expect(
+        harness.bridge.lastWrittenUrl,
+        equals('https://example.com/menu'),
+      );
+      await tester.tap(find.byKey(const Key('btn_nfc_cancel')));
+      await tester.pumpAndSettle();
+
+      // 5. Typing a pure Maps link adapts button to Convert Maps Link.
+      await tester.enterText(
+        inputFinder,
+        'https://www.google.com/maps/place/?q=place_id:ChIJN1t_tDeuEmsRUsoyG83frY4',
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Convert Maps Link'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Hides Paste button while typing, shows ResultCard byte counter, and displays content-specific header icons',
+    (WidgetTester tester) async {
+      await tester.binding.setSurfaceSize(const Size(430, 932));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final harness = await createTestHarness(initialLang: 'en');
+      addTearDown(() {
+        harness.nfcVm.dispose();
+        harness.homeVm.dispose();
+        harness.bridge.dispose();
+      });
+
+      await tester.pumpWidget(
+        ReviewLinkGeneratorApp(
+          preferencesService: harness.prefs,
+          hardwareBridge: harness.bridge,
+          homeViewModel: harness.homeVm,
+          nfcViewModel: harness.nfcVm,
+          enableAutoOnboarding: false,
+          enableStartupUpdateCheck: false,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final inputFinder = find.byKey(const Key('input_direct_url'));
+      final submitBtn = find.byKey(const Key('btn_convert_link'));
+      final pasteBtn = find.byKey(const Key('btn_paste_url'));
+      final clearBtn = find.byKey(const Key('btn_clear_url'));
+      final byteCounter = find.byKey(const Key('result_byte_counter'));
+
+      // 1. Empty field shows Paste button and hides Clear button.
+      expect(pasteBtn, findsOneWidget);
+      expect(clearBtn, findsNothing);
+
+      // 2. Typing plain text hides Paste, shows Clear, and after submit shows plainText icon + 23 bytes.
+      await tester.enterText(inputFinder, 'Hello NFC Guests');
+      await tester.pumpAndSettle();
+      expect(pasteBtn, findsNothing);
+      expect(clearBtn, findsOneWidget);
+
+      await tester.tap(submitBtn);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('result_header_icon_plain_text')), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('btn_write_nfc')),
+          matching: byteCounter,
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: byteCounter, matching: find.text('23 bytes')),
+        findsOneWidget,
+      );
+
+      // Clearing text brings back the Paste button.
+      await tester.tap(clearBtn);
+      await tester.pumpAndSettle();
+      expect(pasteBtn, findsOneWidget);
+      expect(clearBtn, findsNothing);
+      await tester.pump(const Duration(seconds: 3));
+
+      // 3. Mixed text+link shows mixedText icon + 50 bytes.
+      await tester.enterText(
+        inputFinder,
+        'Rate us here\nhttps://maps.app.goo.gl/xyz987',
+      );
+      await tester.pumpAndSettle();
+      expect(pasteBtn, findsNothing);
+
+      await tester.tap(submitBtn);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('result_header_icon_mixed_text')), findsOneWidget);
+      expect(
+        find.descendant(of: byteCounter, matching: find.text('50 bytes')),
+        findsOneWidget,
+      );
+
+      // 4. Standalone URL shows url icon + 21 bytes.
+      await tester.enterText(inputFinder, 'https://example.com/menu');
+      await tester.pumpAndSettle();
+      await tester.tap(submitBtn);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('result_header_icon_url')), findsOneWidget);
+      expect(
+        find.descendant(of: byteCounter, matching: find.text('21 bytes')),
+        findsOneWidget,
+      );
+
+      // 5. Google Maps Place shows review star icon + 76 bytes, then location pin icon + 66 bytes.
+      await tester.enterText(
+        inputFinder,
+        'https://www.google.com/maps/place/?q=place_id:ChIJN1t_tDeuEmsRUsoyG83frY4',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(submitBtn);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('result_header_icon_review')), findsOneWidget);
+      expect(
+        find.descendant(of: byteCounter, matching: find.text('76 bytes')),
+        findsOneWidget,
+      );
+
+      await tester.ensureVisible(find.byKey(const Key('btn_type_location')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('btn_type_location')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('result_header_icon_location')), findsOneWidget);
+      expect(
+        find.descendant(of: byteCounter, matching: find.text('66 bytes')),
+        findsOneWidget,
+      );
+
+      // 6. Arabic locale renders localized byte suffix.
+      await harness.homeVm.switchLanguage('ar');
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(of: byteCounter, matching: find.text('66 بايت')),
+        findsOneWidget,
+      );
+
+      await tester.pump(const Duration(seconds: 3));
+    },
+  );
+
+  testWidgets(
+    'Disables search field and shows red localized notice when monthly free quota is exhausted',
+    (WidgetTester tester) async {
+      await tester.binding.setSurfaceSize(const Size(430, 932));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        'app_lang': 'en',
+        'review_link_flutter_onboarding_v1': true,
+      });
+      final prefs = await PreferencesService.create();
+      final bridge = FakeHardwareBridgeService();
+      final placesService = _QuotaExhaustedPlacesService();
+      final homeVm = HomeViewModel(
+        preferencesService: prefs,
+        hardwareBridge: bridge,
+        placesService: placesService,
+      );
+      final nfcVm = NfcViewModel(hardwareBridge: bridge);
+      addTearDown(() {
+        nfcVm.dispose();
+        homeVm.dispose();
+        bridge.dispose();
+      });
+
+      await tester.pumpWidget(
+        ReviewLinkGeneratorApp(
+          preferencesService: prefs,
+          hardwareBridge: bridge,
+          homeViewModel: homeVm,
+          nfcViewModel: nfcVm,
+          enableAutoOnboarding: false,
+          enableStartupUpdateCheck: false,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Switch to Find Business tab -> status check detects monthly quota exhausted.
+      await tester.tap(find.byKey(const Key('tab_mode_search')));
+      await tester.pumpAndSettle();
+
+      final searchField = tester.widget<TextField>(
+        find.byKey(const Key('input_business_search')),
+      );
+      expect(searchField.enabled, isFalse);
+      expect(
+        find.byKey(const Key('search_quota_exhausted_banner')),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining("reached Google's monthly free limit"),
+        findsOneWidget,
+      );
+
+      // Switch language to Arabic and verify Arabic notice.
+      await homeVm.switchLanguage('ar');
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('وصلنا للحد الشهري المجاني من Google'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'Typing first character hides Paste button without unmounting EditableText or closing the keyboard',
+    (WidgetTester tester) async {
+      await tester.binding.setSurfaceSize(const Size(430, 932));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final harness = await createTestHarness(initialLang: 'en');
+      addTearDown(() {
+        harness.nfcVm.dispose();
+        harness.homeVm.dispose();
+        harness.bridge.dispose();
+      });
+
+      await tester.pumpWidget(
+        ReviewLinkGeneratorApp(
+          preferencesService: harness.prefs,
+          hardwareBridge: harness.bridge,
+          homeViewModel: harness.homeVm,
+          nfcViewModel: harness.nfcVm,
+          enableAutoOnboarding: false,
+          enableStartupUpdateCheck: false,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final inputFinder = find.byKey(const Key('input_direct_url'));
+      final editableFinder = find.descendant(
+        of: inputFinder,
+        matching: find.byType(EditableText),
+      );
+
+      // Tap input to focus and open keyboard.
+      await tester.tap(inputFinder);
+      await tester.pumpAndSettle();
+      expect(tester.testTextInput.isVisible, isTrue);
+
+      final initialState = tester.state<EditableTextState>(editableFinder);
+      expect(
+        tester.widget<EditableText>(editableFinder).focusNode.hasFocus,
+        isTrue,
+      );
+
+      // Simulate typing the first character via IME while focused.
+      tester.testTextInput.enterText('h');
+      await tester.pump();
+
+      expect(find.byKey(const Key('btn_paste_url')), findsNothing);
+      expect(find.byKey(const Key('btn_clear_url')), findsOneWidget);
+      expect(
+        identical(tester.state<EditableTextState>(editableFinder), initialState),
+        isTrue,
+      );
+      expect(
+        tester.widget<EditableText>(editableFinder).focusNode.hasFocus,
+        isTrue,
+      );
+      expect(tester.testTextInput.isVisible, isTrue);
+
+      // Simulate backspacing to empty via IME while focused.
+      tester.testTextInput.enterText('');
+      await tester.pump();
+
+      expect(find.byKey(const Key('btn_paste_url')), findsOneWidget);
+      expect(find.byKey(const Key('btn_clear_url')), findsNothing);
+      expect(
+        identical(tester.state<EditableTextState>(editableFinder), initialState),
+        isTrue,
+      );
+      expect(
+        tester.widget<EditableText>(editableFinder).focusNode.hasFocus,
+        isTrue,
+      );
+      expect(tester.testTextInput.isVisible, isTrue);
+    },
+  );
+}
+
+class _QuotaExhaustedPlacesService extends PlacesAutocompleteService {
+  @override
+  Future<bool> isMonthlyQuotaExhausted() async => true;
 }

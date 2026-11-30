@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../data/services/github_updater_service.dart';
 import '../../../../data/services/hardware_bridge_service.dart';
+import '../../../../data/services/input_content_classifier.dart';
 import '../../../../data/services/places_autocomplete_service.dart';
 import '../../../../data/services/preferences_service.dart';
 import '../../../../data/services/url_converter_service.dart';
@@ -89,6 +90,9 @@ class HomeViewModel extends ChangeNotifier {
 
   String? get activeGeneratedUrl => currentResult.activeUrl;
 
+  InputContentKind get detectedInputKind =>
+      InputContentClassifier.classify(urlController.text);
+
   bool _isResolvingLink = false;
   bool get isResolvingLink => _isResolvingLink;
 
@@ -104,13 +108,16 @@ class HomeViewModel extends ChangeNotifier {
   bool _isSearchingPlaces = false;
   bool get isSearchingPlaces => _isSearchingPlaces;
 
+  bool _isSearchQuotaExhausted = false;
+  bool get isSearchQuotaExhausted => _isSearchQuotaExhausted;
+
   bool _isDropdownOpen = false;
   bool get isDropdownOpen => _isDropdownOpen;
 
   List<PlaceSuggestion> _placeSuggestions = const <PlaceSuggestion>[];
   List<PlaceSuggestion> get placeSuggestions => _placeSuggestions;
 
-  String _currentAppVersion = '2.2.0';
+  String _currentAppVersion = '2.2.5';
   String get currentAppVersion => _currentAppVersion;
 
   AppReleaseInfo? _availableUpdate;
@@ -285,11 +292,25 @@ class HomeViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> checkSearchQuotaStatus() async {
+    final exhausted = await _placesService.isMonthlyQuotaExhausted();
+    if (exhausted == _isSearchQuotaExhausted) return;
+    _isSearchQuotaExhausted = exhausted;
+    if (exhausted) {
+      _searchDebounce?.cancel();
+      _isSearchingPlaces = false;
+      hideDropdown(notify: false);
+    }
+    notifyListeners();
+  }
+
   void switchMode(AppInputMode mode) {
     if (_activeMode == mode) return;
     _activeMode = mode;
     if (mode == AppInputMode.link) {
       hideDropdown(notify: false);
+    } else {
+      unawaited(checkSearchQuotaStatus());
     }
     if (currentResult.isResultActive) {
       _isResultExpanded = true;
@@ -337,8 +358,10 @@ class HomeViewModel extends ChangeNotifier {
       return;
     }
 
-    final needsNetwork = UrlConverterService.isMapsShortLink(raw) &&
-        UrlConverterService.parsePlaceIdFromText(raw) == null;
+    final needsNetwork =
+        InputContentClassifier.classify(raw) == InputContentKind.mapsPlace &&
+            UrlConverterService.isMapsShortLink(raw) &&
+            UrlConverterService.parsePlaceIdFromText(raw) == null;
 
     if (needsNetwork) {
       _isResolvingLink = true;
@@ -376,6 +399,7 @@ class HomeViewModel extends ChangeNotifier {
         placeId: analysis.placeId,
         activeType: LinkOutputType.review,
         isResultActive: true,
+        contentKind: analysis.contentKind,
       );
       _isResultExpanded = true;
       _resultRevealTick++;
@@ -428,6 +452,7 @@ class HomeViewModel extends ChangeNotifier {
   }
 
   void onSearchQueryChanged(String raw, {required AppLocalizations l10n}) {
+    if (_isSearchQuotaExhausted) return;
     _searchDebounce?.cancel();
     final trimmed = raw.trim();
 
@@ -460,6 +485,14 @@ class HomeViewModel extends ChangeNotifier {
       );
 
       _isSearchingPlaces = false;
+      if (res.quotaExhausted) {
+        _isSearchQuotaExhausted = true;
+        hideDropdown(notify: false);
+        searchController.clear();
+        notifyListeners();
+        return;
+      }
+
       if (searchController.text.trim() != trimmed) {
         notifyListeners();
         return;
@@ -500,6 +533,7 @@ class HomeViewModel extends ChangeNotifier {
       placeId: suggestion.placeId,
       activeType: LinkOutputType.review,
       isResultActive: true,
+      contentKind: InputContentKind.mapsPlace,
     );
     _isResultExpanded = true;
     _resultRevealTick++;
@@ -549,6 +583,7 @@ class HomeViewModel extends ChangeNotifier {
   }
 
   Future<void> openActiveLink() async {
+    if (!currentResult.supportsOpenAndShare) return;
     final url = activeGeneratedUrl;
     if (url == null || url.isEmpty) return;
     final uri = Uri.tryParse(url);
@@ -558,6 +593,7 @@ class HomeViewModel extends ChangeNotifier {
   }
 
   Future<void> shareActiveLink(AppLocalizations l10n) async {
+    if (!currentResult.supportsOpenAndShare) return;
     final url = activeGeneratedUrl;
     if (url == null || url.isEmpty) return;
     try {
@@ -580,6 +616,12 @@ class HomeViewModel extends ChangeNotifier {
 
   String resultHeaderLabel(AppLocalizations l10n) {
     final res = currentResult;
+    if (res.contentKind == InputContentKind.plainText) {
+      return l10n.resultLabelText;
+    }
+    if (res.contentKind == InputContentKind.mixedText) {
+      return l10n.resultLabelMixedText;
+    }
     if (res.placeId != null && res.placeId!.isNotEmpty) {
       return res.activeType == LinkOutputType.location
           ? l10n.resultLabelLocation

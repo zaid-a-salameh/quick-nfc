@@ -129,7 +129,7 @@ abstract class AppLocalizations {
   /// No description provided for @tabLink.
   ///
   /// In en, this message translates to:
-  /// **'Direct Link'**
+  /// **'Text or Link'**
   String get tabLink;
 
   /// No description provided for @tabSearch.
@@ -141,7 +141,7 @@ abstract class AppLocalizations {
   /// No description provided for @placeholder.
   ///
   /// In en, this message translates to:
-  /// **'Paste link here...'**
+  /// **'Type text or paste a link'**
   String get placeholder;
 
   /// No description provided for @trashTitle.
@@ -159,7 +159,7 @@ abstract class AppLocalizations {
   /// No description provided for @convertBtn.
   ///
   /// In en, this message translates to:
-  /// **'Convert Link'**
+  /// **'Prepare Content'**
   String get convertBtn;
 
   /// No description provided for @resolvingBtn.
@@ -171,7 +171,7 @@ abstract class AppLocalizations {
   /// No description provided for @searchPlaceholder.
   ///
   /// In en, this message translates to:
-  /// **'Search place name & city...'**
+  /// **'Search place name & city'**
   String get searchPlaceholder;
 
   /// No description provided for @toastEnterQuery.
@@ -1901,6 +1901,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'More NFC tools and features will be added in upcoming updates'**
   String get toolsHubComingSoon;
+
+  /// No description provided for @actionConvertMaps.
+  ///
+  /// In en, this message translates to:
+  /// **'Convert Maps Link'**
+  String get actionConvertMaps;
+
+  /// No description provided for @actionPrepareLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Prepare Link'**
+  String get actionPrepareLink;
+
+  /// No description provided for @actionPrepareText.
+  ///
+  /// In en, this message translates to:
+  /// **'Prepare Text'**
+  String get actionPrepareText;
+
+  /// No description provided for @resultLabelText.
+  ///
+  /// In en, this message translates to:
+  /// **'Text for NFC Card:'**
+  String get resultLabelText;
+
+  /// No description provided for @resultLabelMixedText.
+  ///
+  /// In en, this message translates to:
+  /// **'Text with Link:'**
+  String get resultLabelMixedText;
+
+  /// No description provided for @qrModalTitleLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Link QR Code'**
+  String get qrModalTitleLink;
+
+  /// No description provided for @qrModalDescLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan with any phone camera to open the link'**
+  String get qrModalDescLink;
+
+  /// No description provided for @qrModalTitleText.
+  ///
+  /// In en, this message translates to:
+  /// **'Text QR Code'**
+  String get qrModalTitleText;
+
+  /// No description provided for @qrModalDescText.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan with any phone camera to read the text'**
+  String get qrModalDescText;
+
+  /// No description provided for @nfcDescReadyText.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold phone near NFC card to write the text.'**
+  String get nfcDescReadyText;
+
+  /// No description provided for @resultByteCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{bytes} bytes'**
+  String resultByteCount(int bytes);
+
+  /// No description provided for @searchQuotaExhaustedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'This app is free, and we\'ve reached Google\'s monthly free limit for business search. You can still use the Text or Link tab anytime.'**
+  String get searchQuotaExhaustedNotice;
 }
 
 class _AppLocalizationsDelegate

@@ -16,13 +16,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get appSubtitle => 'Googleマップのレビューリンクを即座に作成できるNFCツール';
 
   @override
-  String get tabLink => 'ダイレクトリンク';
+  String get tabLink => 'テキスト・URL';
 
   @override
   String get tabSearch => '店舗・施設検索';
 
   @override
-  String get placeholder => 'リンクを貼り付け...';
+  String get placeholder => 'テキストまたはURLを入力';
 
   @override
   String get trashTitle => 'テキスト消去';
@@ -31,13 +31,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get pasteBtn => '貼り付け';
 
   @override
-  String get convertBtn => 'リンク変換';
+  String get convertBtn => 'コンテンツを準備';
 
   @override
   String get resolvingBtn => '解析中...';
 
   @override
-  String get searchPlaceholder => '場所や店舗名・都市名...';
+  String get searchPlaceholder => '場所・店舗名・都市名';
 
   @override
   String get toastEnterQuery => '店舗・場所名を入力してください';
@@ -933,4 +933,43 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get toolsHubComingSoon => '今後のアップデートでさらに多くのツールや機能が追加されます';
+
+  @override
+  String get actionConvertMaps => 'マップリンクを変換';
+
+  @override
+  String get actionPrepareLink => 'リンクを準備';
+
+  @override
+  String get actionPrepareText => 'テキストを準備';
+
+  @override
+  String get resultLabelText => 'NFCカード用テキスト：';
+
+  @override
+  String get resultLabelMixedText => 'リンクを含むテキスト：';
+
+  @override
+  String get qrModalTitleLink => 'リンクQRコード';
+
+  @override
+  String get qrModalDescLink => 'カメラで読み取ってリンクを開きます';
+
+  @override
+  String get qrModalTitleText => 'テキストQRコード';
+
+  @override
+  String get qrModalDescText => 'カメラで読み取ってテキストを表示します';
+
+  @override
+  String get nfcDescReadyText => 'テキストを書き込むためスマートフォンをNFCカードに近づけてください。';
+
+  @override
+  String resultByteCount(int bytes) {
+    return '$bytes バイト';
+  }
+
+  @override
+  String get searchQuotaExhaustedNotice =>
+      'このアプリは無料で、検索機能のGoogle月間無料枠に達しました。「テキスト・URL」タブは引き続きご利用いただけます。';
 }

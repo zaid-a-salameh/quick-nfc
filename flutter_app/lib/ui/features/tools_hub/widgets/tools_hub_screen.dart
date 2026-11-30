@@ -150,16 +150,19 @@ class ToolsHubScreen extends StatelessWidget {
       isPinned: isPinned,
       onLaunch: () => unawaited(onLaunchTool(context, definition.id)),
       onPin: () {
-        unawaited(() async {
-          await gridViewModel.pinTool(definition.id);
-          onShowToast(l10n.toolsHubPinAdded, type: ToastType.success);
-        }());
+        if (gridViewModel.isPinned(definition.id)) {
+          return;
+        }
+        unawaited(gridViewModel.pinTool(definition.id));
+        onShowToast(l10n.toolsHubPinAdded, type: ToastType.success);
       },
       onUnpin: () {
-        unawaited(() async {
-          await gridViewModel.unpinTool(definition.id);
-          onShowToast(l10n.toolsHubPinRemoved, type: ToastType.info);
-        }());
+        if (!definition.isRemovable ||
+            !gridViewModel.isPinned(definition.id)) {
+          return;
+        }
+        unawaited(gridViewModel.unpinTool(definition.id));
+        onShowToast(l10n.toolsHubPinRemoved, type: ToastType.info);
       },
     );
   }

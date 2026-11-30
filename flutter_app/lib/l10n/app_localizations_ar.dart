@@ -17,13 +17,13 @@ class AppLocalizationsAr extends AppLocalizations {
       'أداة NFC سريعة وبسيطة لتحويل روابط الخرائط لتقييم فوري';
 
   @override
-  String get tabLink => 'وضع الرابط';
+  String get tabLink => 'نص أو رابط';
 
   @override
   String get tabSearch => 'بحث عن مكان';
 
   @override
-  String get placeholder => 'الصق رابط خرائط Google...';
+  String get placeholder => 'اكتب نصاً أو الصق رابطاً';
 
   @override
   String get trashTitle => 'مسح النص';
@@ -32,13 +32,13 @@ class AppLocalizationsAr extends AppLocalizations {
   String get pasteBtn => 'لصق';
 
   @override
-  String get convertBtn => 'تحويل الرابط';
+  String get convertBtn => 'تجهيز المحتوى';
 
   @override
   String get resolvingBtn => 'جاري التحويل...';
 
   @override
-  String get searchPlaceholder => 'ابحث باسم المكان أو المدينة...';
+  String get searchPlaceholder => 'ابحث باسم المكان أو المدينة';
 
   @override
   String get toastEnterQuery => 'يرجى كتابة اسم المكان أولاً';
@@ -964,4 +964,43 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get toolsHubComingSoon =>
       'سيتم إضافة المزيد من الأدوات والميزات في التحديثات القادمة';
+
+  @override
+  String get actionConvertMaps => 'تحويل رابط الخرائط';
+
+  @override
+  String get actionPrepareLink => 'تجهيز الرابط';
+
+  @override
+  String get actionPrepareText => 'تجهيز النص';
+
+  @override
+  String get resultLabelText => 'النص الجاهز للبطاقة:';
+
+  @override
+  String get resultLabelMixedText => 'نص يحتوي رابطاً:';
+
+  @override
+  String get qrModalTitleLink => 'رمز QR للرابط';
+
+  @override
+  String get qrModalDescLink => 'امسح الرمز بكاميرا الهاتف لفتح الرابط';
+
+  @override
+  String get qrModalTitleText => 'رمز QR للنص';
+
+  @override
+  String get qrModalDescText => 'امسح الرمز بكاميرا الهاتف لعرض النص';
+
+  @override
+  String get nfcDescReadyText => 'قرّب ظهر الهاتف من بطاقة NFC لكتابة النص.';
+
+  @override
+  String resultByteCount(int bytes) {
+    return '$bytes بايت';
+  }
+
+  @override
+  String get searchQuotaExhaustedNotice =>
+      'التطبيق مجاني بالكامل، وقد وصلنا للحد الشهري المجاني من Google لتشغيل ميزة البحث حالياً. يمكنك استخدام تبويب «نص أو رابط» كالمعتاد.';
 }

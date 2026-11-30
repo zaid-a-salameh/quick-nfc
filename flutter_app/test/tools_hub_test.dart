@@ -31,7 +31,7 @@ class _ToolsHubTestBridge extends HardwareBridgeService {
   Future<bool> isNetworkConnected() async => true;
 
   @override
-  Future<String> getAppVersion() async => '2.2.0';
+  Future<String> getAppVersion() async => '2.2.5';
 
   @override
   Future<void> triggerLightHaptic() async {}
@@ -330,6 +330,60 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byKey(const Key('tools_hub_screen')), findsNothing);
         expect(find.byKey(const Key('btn_tool_hub')), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'rapid + then - taps retract first toast before popping second toast and keep >=44x44 hit targets',
+      (WidgetTester tester) async {
+        await tester.binding.setSurfaceSize(const Size(430, 932));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        final harness = await createHarness(lang: 'en');
+        addTearDown(() {
+          harness.gridVm.dispose();
+          harness.nfcVm.dispose();
+          harness.homeVm.dispose();
+          harness.bridge.dispose();
+        });
+
+        await harness.gridVm.unpinTool(HomeToolId.wifiCard);
+
+        await tester.pumpWidget(buildApp(harness));
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(find.byKey(const Key('btn_tool_hub')));
+        await tester.tap(find.byKey(const Key('btn_tool_hub')));
+        await tester.pumpAndSettle();
+
+        final pinWifi = find.byKey(const Key('btn_hub_pin_wifi_card'));
+        final unpinClone = find.byKey(const Key('btn_hub_unpin_clone_card'));
+        final pinSize = tester.getSize(pinWifi);
+        final unpinSize = tester.getSize(unpinClone);
+        expect(pinSize.width, greaterThanOrEqualTo(44.0));
+        expect(pinSize.height, greaterThanOrEqualTo(44.0));
+        expect(unpinSize.width, greaterThanOrEqualTo(44.0));
+        expect(unpinSize.height, greaterThanOrEqualTo(44.0));
+
+        // 1. Tap '+' -> first toast enters smoothly.
+        await tester.tap(pinWifi);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(find.text('Added to Home screen'), findsOneWidget);
+
+        // 2. Tap '-' immediately on another tool -> first toast retracts over ~110ms before second enters (no sudden text morph at t=40ms).
+        await tester.tap(unpinClone);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 40));
+        expect(find.text('Added to Home screen'), findsOneWidget);
+        expect(find.text('Removed from Home screen'), findsNothing);
+
+        // By t=250ms, retraction finished and second toast is visibly entering.
+        await tester.pump(const Duration(milliseconds: 210));
+        expect(find.text('Removed from Home screen'), findsOneWidget);
+        expect(find.text('Added to Home screen'), findsNothing);
+
+        await tester.pump(const Duration(seconds: 4));
       },
     );
   });

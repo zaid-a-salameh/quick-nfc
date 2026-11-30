@@ -42,7 +42,7 @@ class InteractiveHomeGrid extends StatefulWidget {
 
   /// Hit-test gutter inside the grid [Stack] so edge dots and unpin badges
   /// along the outer perimeter remain strictly inside [Stack] hit-test bounds.
-  static const double _stackGutter = 14.0;
+  static const double _stackGutter = 18.0;
 
   /// Single-row height matching the app's resting button proportions.
   static const double cellHeight = 76.0;
@@ -133,6 +133,10 @@ class _InteractiveHomeGridState extends State<InteractiveHomeGrid> {
     required Map<HomeToolId, int> autoFillSlots,
     required bool isRtl,
   }) {
+    if (_activeVisualResizeEdge != null ||
+        widget.viewModel.resizingTileId != null) {
+      return;
+    }
     setState(() {
       _pressedDownTileId = null;
       _pressTileId = tile.id;
@@ -182,16 +186,23 @@ class _InteractiveHomeGridState extends State<InteractiveHomeGrid> {
 
     final pitchX = colWidth + InteractiveHomeGrid.gridGap;
     final pitchY = InteractiveHomeGrid.cellHeight + InteractiveHomeGrid.gridGap;
-    final floatingLeft =
-        _dragOriginRect!.left + delta.dx - InteractiveHomeGrid._stackGutter;
-    final floatingTop =
-        _dragOriginRect!.top + delta.dy - InteractiveHomeGrid._stackGutter;
+    final expectedWidth = tile.colSpan * colWidth +
+        (tile.colSpan - 1) * InteractiveHomeGrid.gridGap;
+    final expectedHeight = tile.rowSpan * InteractiveHomeGrid.cellHeight +
+        (tile.rowSpan - 1) * InteractiveHomeGrid.gridGap;
+    final floatingCenter = _dragOriginRect!.center + delta;
+    final effectiveLeft = floatingCenter.dx -
+        expectedWidth / 2 -
+        InteractiveHomeGrid._stackGutter;
+    final effectiveTop = floatingCenter.dy -
+        expectedHeight / 2 -
+        InteractiveHomeGrid._stackGutter;
 
     final maxVisualCol = HomeGridLayoutEngine.columnCount - tile.colSpan;
-    final visualCol = (floatingLeft / pitchX).round().clamp(0, maxVisualCol);
+    final visualCol = (effectiveLeft / pitchX).round().clamp(0, maxVisualCol);
     final targetCol = isRtl ? (maxVisualCol - visualCol) : visualCol;
     final maxTargetRow = HomeGridLayoutEngine.totalRows(vm.tiles);
-    final targetRow = (floatingTop / pitchY).round().clamp(0, maxTargetRow);
+    final targetRow = (effectiveTop / pitchY).round().clamp(0, maxTargetRow);
 
     if (enteredDragNow ||
         targetCol != _lastDragTargetCol ||
@@ -250,6 +261,20 @@ class _InteractiveHomeGridState extends State<InteractiveHomeGrid> {
       _resizeStartGlobal = globalPosition;
       _activeVisualResizeEdge = visualEdge;
     });
+    widget.viewModel.beginResize(startTile.id);
+  }
+
+  int _snapResizeSteps(double delta, double pitch) {
+    if (pitch <= 0) {
+      return 0;
+    }
+    final ratio = delta / pitch;
+    final absRatio = ratio.abs();
+    if (absRatio < 0.38) {
+      return 0;
+    }
+    final steps = (absRatio - 0.38).floor() + 1;
+    return ratio.isNegative ? -steps : steps;
   }
 
   void _handleResizeUpdate(
@@ -269,8 +294,8 @@ class _InteractiveHomeGridState extends State<InteractiveHomeGrid> {
     final delta = globalPosition - startGlobal;
     final logicalEdge = _toLogicalEdge(visualEdge, isRtl);
 
-    final colSteps = (delta.dx / pitchX).round();
-    final rowSteps = (delta.dy / pitchY).round();
+    final colSteps = _snapResizeSteps(delta.dx, pitchX);
+    final rowSteps = _snapResizeSteps(delta.dy, pitchY);
 
     var targetColSpan = startTile.colSpan;
     var targetRowSpan = startTile.rowSpan;

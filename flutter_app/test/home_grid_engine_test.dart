@@ -452,6 +452,143 @@ void main() {
       expect(wifiCard.row, 0);
       expect(inspectCard.row, 1);
     });
+
+    test('full-width 3x1 and 3x2 stacks shift vertically on move UP and move DOWN instead of swapping',
+        () {
+      const stack = <HomeGridTile>[
+        HomeGridTile(id: HomeToolId.inspectCard, col: 0, row: 0, span: GridSpan.threeByOne),
+        HomeGridTile(id: HomeToolId.cloneCard, col: 0, row: 1, span: GridSpan.threeByTwo),
+        HomeGridTile(id: HomeToolId.wifiCard, col: 0, row: 3, span: GridSpan.threeByOne),
+        HomeGridTile(id: HomeToolId.pinLock, col: 0, row: 4, span: GridSpan.oneByOne),
+        HomeGridTile(id: HomeToolId.eraseCard, col: 1, row: 4, span: GridSpan.oneByOne),
+        HomeGridTile(id: HomeToolId.toolsHub, col: 0, row: 5, span: GridSpan.threeByOne),
+      ];
+
+      // Move bottom 3x1 (toolsHub) up to row 0 -> pushes every row down cleanly.
+      final movedUp = HomeGridLayoutEngine.moveTile(
+        stack,
+        id: HomeToolId.toolsHub,
+        targetCol: 0,
+        targetRow: 0,
+      );
+      expect(HomeGridLayoutEngine.isValidLayout(movedUp), isTrue);
+      expect(HomeGridLayoutEngine.hasEmptyRows(movedUp), isFalse);
+      expect(movedUp.firstWhere((t) => t.id == HomeToolId.toolsHub).row, 0);
+      expect(movedUp.firstWhere((t) => t.id == HomeToolId.inspectCard).row, 1);
+      expect(movedUp.firstWhere((t) => t.id == HomeToolId.cloneCard).row, 2);
+      expect(movedUp.firstWhere((t) => t.id == HomeToolId.wifiCard).row, 4);
+      expect(movedUp.firstWhere((t) => t.id == HomeToolId.pinLock).row, 5);
+      expect(movedUp.firstWhere((t) => t.id == HomeToolId.eraseCard).row, 5);
+
+      // Move 3x1 wifiCard from row 3 up to row 0 -> inspectCard & cloneCard shift down.
+      final wifiUp = HomeGridLayoutEngine.moveTile(
+        stack,
+        id: HomeToolId.wifiCard,
+        targetCol: 0,
+        targetRow: 0,
+      );
+      expect(HomeGridLayoutEngine.isValidLayout(wifiUp), isTrue);
+      expect(wifiUp.firstWhere((t) => t.id == HomeToolId.wifiCard).row, 0);
+      expect(wifiUp.firstWhere((t) => t.id == HomeToolId.inspectCard).row, 1);
+      expect(wifiUp.firstWhere((t) => t.id == HomeToolId.cloneCard).row, 2);
+
+      // Move 3x1 inspectCard from row 0 down past 3x2 cloneCard to row 2 (lands below cloneCard).
+      final inspectDown = HomeGridLayoutEngine.moveTile(
+        stack,
+        id: HomeToolId.inspectCard,
+        targetCol: 0,
+        targetRow: 2,
+      );
+      expect(HomeGridLayoutEngine.isValidLayout(inspectDown), isTrue);
+      expect(HomeGridLayoutEngine.hasEmptyRows(inspectDown), isFalse);
+      expect(inspectDown.firstWhere((t) => t.id == HomeToolId.cloneCard).row, 0);
+      expect(inspectDown.firstWhere((t) => t.id == HomeToolId.inspectCard).row, 2);
+    });
+
+    test('cross-row 1x1 drop onto a 2-tile 1x1 row inserts at targetCol 0, 1, or 2 regardless of gap position',
+        () {
+      // Two 1x1 tiles on row 0 with hidden gap at col 0, col 1, or col 2.
+      for (final pairCols in const <(int, int)>[
+        (0, 1), // hidden gap at col 2
+        (0, 2), // hidden gap at col 1
+        (1, 2), // hidden gap at col 0
+      ]) {
+        final base = <HomeGridTile>[
+          HomeGridTile(id: HomeToolId.cloneCard, col: pairCols.$1, row: 0, span: GridSpan.oneByOne),
+          HomeGridTile(id: HomeToolId.wifiCard, col: pairCols.$2, row: 0, span: GridSpan.oneByOne),
+          const HomeGridTile(id: HomeToolId.permLock, col: 0, row: 1, span: GridSpan.oneByOne),
+          const HomeGridTile(id: HomeToolId.toolsHub, col: 0, row: 2, span: GridSpan.threeByOne),
+        ];
+
+        for (var dropCol = 0; dropCol <= 2; dropCol++) {
+          final inserted = HomeGridLayoutEngine.moveTile(
+            base,
+            id: HomeToolId.permLock,
+            targetCol: dropCol,
+            targetRow: 0,
+          );
+          expect(HomeGridLayoutEngine.isValidLayout(inserted), isTrue);
+          expect(HomeGridLayoutEngine.hasEmptyRows(inserted), isFalse);
+
+          final row0 = inserted.where((t) => t.row == 0).toList();
+          expect(row0.length, 3);
+          expect(inserted.firstWhere((t) => t.id == HomeToolId.permLock).col, dropCol);
+          expect(inserted.firstWhere((t) => t.id == HomeToolId.permLock).row, 0);
+          expect(inserted.firstWhere((t) => t.id == HomeToolId.cloneCard).row, 0);
+          expect(inserted.firstWhere((t) => t.id == HomeToolId.wifiCard).row, 0);
+        }
+      }
+    });
+
+    test('cross-row 1x1 drop onto a 2x1 row pairs beside the 2x1 tile at any drop column',
+        () {
+      for (final wideCol in const <int>[0, 1]) {
+        final base = <HomeGridTile>[
+          HomeGridTile(id: HomeToolId.inspectCard, col: wideCol, row: 0, span: GridSpan.twoByOne),
+          const HomeGridTile(id: HomeToolId.permLock, col: 0, row: 1, span: GridSpan.oneByOne),
+          const HomeGridTile(id: HomeToolId.toolsHub, col: 0, row: 2, span: GridSpan.threeByOne),
+        ];
+
+        for (var dropCol = 0; dropCol <= 2; dropCol++) {
+          final paired = HomeGridLayoutEngine.moveTile(
+            base,
+            id: HomeToolId.permLock,
+            targetCol: dropCol,
+            targetRow: 0,
+          );
+          expect(HomeGridLayoutEngine.isValidLayout(paired), isTrue);
+          expect(HomeGridLayoutEngine.hasEmptyRows(paired), isFalse);
+          expect(paired.firstWhere((t) => t.id == HomeToolId.inspectCard).row, 0);
+          expect(paired.firstWhere((t) => t.id == HomeToolId.permLock).row, 0);
+        }
+      }
+    });
+
+    test('expanding right-slot auto-fill tile leftward via ResizeEdge.left keeps left sibling at col 0',
+        () {
+      const base = <HomeGridTile>[
+        HomeGridTile(id: HomeToolId.cloneCard, col: 0, row: 0, span: GridSpan.oneByOne),
+        HomeGridTile(id: HomeToolId.wifiCard, col: 1, row: 0, span: GridSpan.oneByOne),
+        HomeGridTile(id: HomeToolId.toolsHub, col: 0, row: 1, span: GridSpan.threeByOne),
+      ];
+
+      final expanded = HomeGridLayoutEngine.resizeTile(
+        base,
+        id: HomeToolId.wifiCard,
+        newSpan: GridSpan.twoByOne,
+        edge: ResizeEdge.left,
+      );
+
+      expect(HomeGridLayoutEngine.isValidLayout(expanded), isTrue);
+      expect(HomeGridLayoutEngine.hasEmptyRows(expanded), isFalse);
+      final clone = expanded.firstWhere((t) => t.id == HomeToolId.cloneCard);
+      final wifi = expanded.firstWhere((t) => t.id == HomeToolId.wifiCard);
+      expect(clone.col, 0);
+      expect(clone.row, 0);
+      expect(wifi.col, 1);
+      expect(wifi.row, 0);
+      expect(wifi.span, GridSpan.twoByOne);
+    });
   });
 
   group('4-edge resizing and movable/resizable toolsHub', () {

@@ -8,24 +8,22 @@ class PlacesAutocompleteResult {
   const PlacesAutocompleteResult({
     this.suggestions = const <PlaceSuggestion>[],
     this.rateLimited = false,
+    this.quotaExhausted = false,
   });
 
   final List<PlaceSuggestion> suggestions;
   final bool rateLimited;
+  final bool quotaExhausted;
 }
 
 class PlacesAutocompleteService {
   PlacesAutocompleteService({http.Client? httpClient})
       : _httpClient = httpClient ?? http.Client();
 
-  static const String _mapsApiKey = 'AIzaSyB-s2VuNM3Cqbli4YF5YIry7qfR_r34_UE';
   static const String _endpoint =
-      'https://places.googleapis.com/v1/places:autocomplete';
-  static const String _fieldMask =
-      'suggestions.placePrediction.placeId,'
-      'suggestions.placePrediction.structuredFormat.mainText.text,'
-      'suggestions.placePrediction.structuredFormat.secondaryText.text,'
-      'suggestions.placePrediction.text.text';
+      'https://quick-nfc.zaid2007work.workers.dev/v1/places/autocomplete';
+  static const String _statusEndpoint =
+      'https://quick-nfc.zaid2007work.workers.dev/v1/places/status';
   static const int _hourlyLimit = 60;
 
   final http.Client _httpClient;
@@ -71,6 +69,32 @@ class PlacesAutocompleteService {
     return true;
   }
 
+  Future<bool> isMonthlyQuotaExhausted() async {
+    try {
+      final response = await _httpClient
+          .get(
+            Uri.parse(_statusEndpoint),
+            headers: const <String, String>{
+              'X-QuickNFC-Client': 'flutter-android',
+            },
+          )
+          .timeout(const Duration(seconds: 4));
+
+      if (response.statusCode == 503) {
+        return true;
+      }
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        final decoded = jsonDecode(response.body);
+        if (decoded is Map<String, dynamic>) {
+          return decoded['quotaExhausted'] == true;
+        }
+      }
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<PlacesAutocompleteResult> fetchSuggestions(
     String query, {
     required String languageCode,
@@ -96,10 +120,7 @@ class PlacesAutocompleteService {
             Uri.parse(_endpoint),
             headers: const <String, String>{
               'Content-Type': 'application/json',
-              'X-Goog-Api-Key': _mapsApiKey,
-              'X-Goog-FieldMask': _fieldMask,
-              'Referer': 'https://quicknfc.link/',
-              'Origin': 'https://quicknfc.link',
+              'X-QuickNFC-Client': 'flutter-android',
             },
             body: jsonEncode(<String, dynamic>{
               'input': trimmed,
@@ -109,6 +130,12 @@ class PlacesAutocompleteService {
           )
           .timeout(const Duration(seconds: 6));
 
+      if (response.statusCode == 503) {
+        return const PlacesAutocompleteResult(quotaExhausted: true);
+      }
+      if (response.statusCode == 429) {
+        return const PlacesAutocompleteResult(rateLimited: true);
+      }
       if (response.statusCode < 200 || response.statusCode >= 300) {
         return const PlacesAutocompleteResult();
       }
@@ -116,6 +143,9 @@ class PlacesAutocompleteService {
       final decoded = jsonDecode(response.body);
       if (decoded is! Map<String, dynamic>) {
         return const PlacesAutocompleteResult();
+      }
+      if (decoded['quotaExhausted'] == true) {
+        return const PlacesAutocompleteResult(quotaExhausted: true);
       }
 
       final rawSuggestions = decoded['suggestions'];

@@ -194,6 +194,21 @@ class HomeGridViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Begins an interactive resize gesture for [id], locking grid scroll and
+  /// displaying live span feedback.
+  void beginResize(HomeToolId id) {
+    if (!isPinned(id)) {
+      return;
+    }
+    _consumeCustomizeHintSilently();
+    _resizingTileId = id;
+    _draggingTileId = null;
+    _selectedTileId = id;
+    _previewTiles = _committedTiles;
+    unawaited(_safeHaptic());
+    notifyListeners();
+  }
+
   /// Updates the transient resize preview for [id] (or the currently active
   /// selected/resizing tile) to [newSpan] anchored opposite [edge].
   void updateResizePreview({
@@ -251,12 +266,14 @@ class HomeGridViewModel extends ChangeNotifier {
   }
 
   /// Pins [id] onto the grid and persists the updated layout.
-  Future<void> pinTool(
+  ///
+  /// Returns `true` if the tool was newly pinned, or `false` if already pinned.
+  Future<bool> pinTool(
     HomeToolId id, {
     GridSpan? preferredSpan,
   }) async {
     if (isPinned(id)) {
-      return;
+      return false;
     }
     _previewTiles = null;
     _draggingTileId = null;
@@ -266,15 +283,20 @@ class HomeGridViewModel extends ChangeNotifier {
       id,
       preferredSpan: preferredSpan,
     );
+    unawaited(_safeHaptic());
     notifyListeners();
     await _persist(_committedTiles);
+    return true;
   }
 
   /// Unpins [id] from the grid if allowed by [ToolRegistry], compacting gaps
   /// and persisting the result.
-  Future<void> unpinTool(HomeToolId id) async {
+  ///
+  /// Returns `true` if the tool was unpinned, or `false` if non-removable or
+  /// not currently pinned.
+  Future<bool> unpinTool(HomeToolId id) async {
     if (!ToolRegistry.byId(id).isRemovable || !isPinned(id)) {
-      return;
+      return false;
     }
     _previewTiles = null;
     _draggingTileId = null;
@@ -283,8 +305,10 @@ class HomeGridViewModel extends ChangeNotifier {
     if (_selectedTileId == id) {
       _selectedTileId = null;
     }
+    unawaited(_safeHaptic());
     notifyListeners();
     await _persist(_committedTiles);
+    return true;
   }
 
   /// Restores the factory default home grid layout and clears saved state.

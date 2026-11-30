@@ -283,7 +283,8 @@
             "toastUpdateFound": "New version {version} is available!",
             "toastUpdateError": "Unable to check for updates right now",
             "toastDownloadStarted": "Downloading update in background...",
-            "toastQrSaveError": "Failed to save QR image"
+            "toastQrSaveError": "Failed to save QR image",
+            "searchQuotaExhaustedNotice": "This app is free, and we've reached Google's monthly free limit for business search. You can still use the Text or Link tab anytime."
         },
         ar: {
             "apkDownload": "تحميل تطبيق الأندرويد",
@@ -563,7 +564,8 @@
             "toastUpdateFound": "يتوفر إصدار جديد {version}!",
             "toastUpdateError": "تعذر التحقق من التحديثات حالياً",
             "toastDownloadStarted": "جاري تنزيل التحديث في الخلفية...",
-            "toastQrSaveError": "فشل حفظ صورة رمز الـ QR"
+            "toastQrSaveError": "فشل حفظ صورة رمز الـ QR",
+            "searchQuotaExhaustedNotice": "التطبيق مجاني بالكامل، وقد وصلنا للحد الشهري المجاني من Google لتشغيل ميزة البحث حالياً. يمكنك استخدام تبويب «نص أو رابط» كالمعتاد."
         },
         de: {
             "apkDownload": "Android-App herunterladen",
@@ -873,7 +875,8 @@
             "settingsThemeSub": "Wähle dein bevorzugtes App-Design",
             "settingsThemeSystem": "System",
             "settingsThemeDark": "Dunkel",
-            "settingsThemeLight": "Hell"
+            "settingsThemeLight": "Hell",
+            "searchQuotaExhaustedNotice": "Diese App ist kostenlos und hat das monatliche Gratislimit von Google für die Suche erreicht. Nutze weiterhin den Tab „Text / Link“."
         },
         es: {
             "apkDownload": "Descargar app para Android",
@@ -1183,7 +1186,8 @@
             "settingsThemeSub": "Elige el tema de la aplicación",
             "settingsThemeSystem": "Sistema",
             "settingsThemeDark": "Oscuro",
-            "settingsThemeLight": "Claro"
+            "settingsThemeLight": "Claro",
+            "searchQuotaExhaustedNotice": "Esta app es gratuita y alcanzó el límite mensual gratuito de Google para búsquedas. Puedes seguir usando la pestaña «Texto o enlace»."
         },
         fr: {
             "apkDownload": "Télécharger l'application Android",
@@ -1493,7 +1497,8 @@
             "settingsThemeSub": "Choisissez votre thème préféré",
             "settingsThemeSystem": "Système",
             "settingsThemeDark": "Sombre",
-            "settingsThemeLight": "Clair"
+            "settingsThemeLight": "Clair",
+            "searchQuotaExhaustedNotice": "Cette application est gratuite et a atteint la limite mensuelle gratuite de Google pour la recherche. Utilisez l’onglet « Texte ou lien »."
         },
         hi: {
             "apkDownload": "एंड्रॉइड ऐप डाउनलोड करें",
@@ -1803,7 +1808,8 @@
             "settingsThemeSub": "पसंदीदा ऐप थीम चुनें",
             "settingsThemeSystem": "सिस्टम",
             "settingsThemeDark": "डार्क",
-            "settingsThemeLight": "लाइट"
+            "settingsThemeLight": "लाइट",
+            "searchQuotaExhaustedNotice": "यह ऐप पूरी तरह मुफ़्त है और खोज के लिए Google की मासिक मुफ़्त सीमा पूरी हो गई है। आप «टेक्स्ट या लिंक» टैब का उपयोग जारी रख सकते हैं।"
         },
         ja: {
             "apkDownload": "Androidアプリをダウンロード",
@@ -2113,7 +2119,8 @@
             "settingsThemeSub": "お好みのテーマを選択",
             "settingsThemeSystem": "システム連動",
             "settingsThemeDark": "ダーク",
-            "settingsThemeLight": "ライト"
+            "settingsThemeLight": "ライト",
+            "searchQuotaExhaustedNotice": "このアプリは無料で、検索機能のGoogle月間無料枠に達しました。「テキスト・URL」タブは引き続きご利用いただけます。"
         },
         pt: {
             "apkDownload": "Baixar aplicativo Android",
@@ -2423,7 +2430,8 @@
             "settingsThemeSub": "Escolha o tema do aplicativo",
             "settingsThemeSystem": "Sistema",
             "settingsThemeDark": "Escuro",
-            "settingsThemeLight": "Claro"
+            "settingsThemeLight": "Claro",
+            "searchQuotaExhaustedNotice": "Este app é gratuito e atingiu o limite mensal gratuito do Google para buscas. Você pode continuar usando a aba «Texto ou link»."
         },
         ru: {
             "apkDownload": "Скачать приложение для Android",
@@ -2733,7 +2741,8 @@
             "settingsThemeSub": "Выберите тему оформления",
             "settingsThemeSystem": "Системная",
             "settingsThemeDark": "Тёмная",
-            "settingsThemeLight": "Светлая"
+            "settingsThemeLight": "Светлая",
+            "searchQuotaExhaustedNotice": "Приложение полностью бесплатно, и месячный бесплатный лимит Google для поиска исчерпан. Вы можете использовать вкладку «Текст / ссылка»."
         },
         zh: {
             "apkDownload": "下载 Android 客户端",
@@ -3043,7 +3052,8 @@
             "settingsThemeSub": "选择您喜爱的应用主题",
             "settingsThemeSystem": "跟随系统",
             "settingsThemeDark": "深色",
-            "settingsThemeLight": "浅色"
+            "settingsThemeLight": "浅色",
+            "searchQuotaExhaustedNotice": "本应用完全免费，目前搜索功能已达到 Google 每月免费额度。您仍可随时使用「文本或链接」标签页。"
         }
     };
 
@@ -3166,6 +3176,7 @@
 
         const searchClearBtn = document.getElementById('searchClearBtn');
         if (searchClearBtn && dict.trashTitle) searchClearBtn.title = dict.trashTitle;
+        setTxt('searchQuotaNoticeText', dict.searchQuotaExhaustedNotice);
 
         const convertBtn = document.getElementById('convertBtn');
         if (convertBtn && !convertBtn.disabled) {

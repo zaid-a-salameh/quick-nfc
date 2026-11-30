@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../data/services/input_content_classifier.dart';
 import '../../../../domain/models/link_mode_state.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/icons/app_svg_icons.dart';
@@ -23,6 +24,18 @@ class ResultCard extends StatelessWidget {
   final VoidCallback onWriteNfc;
   final VoidCallback onOpenQr;
 
+  TextDirection _resolvePreviewDirection(
+    String value,
+    bool isTextPayload,
+  ) {
+    if (!isTextPayload) {
+      return TextDirection.ltr;
+    }
+    return RegExp(r'[\u0600-\u06FF]').hasMatch(value)
+        ? TextDirection.rtl
+        : TextDirection.ltr;
+  }
+
   @override
   Widget build(BuildContext context) {
     final res = viewModel.currentResult;
@@ -32,10 +45,62 @@ class ResultCard extends StatelessWidget {
     }
 
     final l10n = AppLocalizations.of(context)!;
-    final isLocationSelected = res.activeType == LinkOutputType.location;
-    final headerColor = isLocationSelected
-        ? AppColors.skyLocationLight
-        : AppColors.primaryLight;
+    final isLocationSelected =
+        res.canSwitchLinkType && res.activeType == LinkOutputType.location;
+    final isPlainText = res.contentKind == InputContentKind.plainText;
+    final isMixedText = res.contentKind == InputContentKind.mixedText;
+    final isReviewLink = !isPlainText &&
+        !isMixedText &&
+        !isLocationSelected &&
+        (res.contentKind == InputContentKind.mapsPlace || res.isDirectReviewUrl);
+    final headerColor = isPlainText
+        ? AppColors.successLight
+        : (isMixedText
+            ? AppColors.amberWifiLight
+            : (isLocationSelected
+                ? AppColors.skyLocationLight
+                : AppColors.primaryLight));
+    final Widget headerIcon = isPlainText
+        ? Icon(
+            Icons.notes_rounded,
+            key: const Key('result_header_icon_plain_text'),
+            size: 17,
+            color: headerColor,
+          )
+        : (isMixedText
+            ? Icon(
+                Icons.article_outlined,
+                key: const Key('result_header_icon_mixed_text'),
+                size: 17,
+                color: headerColor,
+              )
+            : (isLocationSelected
+                ? KeyedSubtree(
+                    key: const Key('result_header_icon_location'),
+                    child: AppSvgIcons.placePin(size: 17, color: headerColor),
+                  )
+                : (isReviewLink
+                    ? Icon(
+                        Icons.star_rounded,
+                        key: const Key('result_header_icon_review'),
+                        size: 18,
+                        color: headerColor,
+                      )
+                    : KeyedSubtree(
+                        key: const Key('result_header_icon_url'),
+                        child:
+                            AppSvgIcons.linkChain(size: 17, color: headerColor),
+                      ))));
+    final animatedHeaderIcon = AnimatedSwitcher(
+      duration: AppMotion.duration(
+        context,
+        const Duration(milliseconds: 200),
+      ),
+      child: headerIcon,
+    );
+    final byteCount = res.ndefByteLength;
+    final previewDirection =
+        _resolvePreviewDirection(activeUrl, res.isTextPayload);
     final expanded = viewModel.isResultExpanded;
 
     return GlassCard(
@@ -53,11 +118,13 @@ class ResultCard extends StatelessWidget {
                   onTap: viewModel.toggleResultExpanded,
                   child: Row(
                     children: <Widget>[
-                      AppSvgIcons.checkmark(size: 16, color: headerColor),
+                      animatedHeaderIcon,
                       const SizedBox(width: 7),
                       Expanded(
                         child: LangRollText(
                           viewModel.resultHeaderLabel(l10n),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             color: headerColor,
                             fontSize: 13.8,
@@ -129,13 +196,14 @@ class ResultCard extends StatelessWidget {
                           border: Border.all(color: AppColors.borderGlass),
                         ),
                         child: Directionality(
-                          textDirection: TextDirection.ltr,
+                          textDirection: previewDirection,
                           child: Text(
                             activeUrl,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontFamily: 'JetBrainsMono',
+                              fontFamily:
+                                  res.isTextPayload ? null : 'JetBrainsMono',
                               color: AppColors.textSub,
                               fontSize: 12.6,
                               fontWeight: FontWeight.w500,
@@ -159,14 +227,14 @@ class ResultCard extends StatelessWidget {
               border: Border.all(color: AppColors.borderGlass),
             ),
             child: Directionality(
-              textDirection: TextDirection.ltr,
+              textDirection: previewDirection,
               child: AnimatedSize(
                 duration: AppMotion.duration(
                   context,
                   const Duration(milliseconds: 260),
                 ),
                 curve: Curves.easeOutCubic,
-                alignment: Alignment.topLeft,
+                alignment: AlignmentDirectional.topStart,
                 child: AnimatedSwitcher(
                   duration: AppMotion.duration(
                     context,
@@ -176,7 +244,7 @@ class ResultCard extends StatelessWidget {
                   switchOutCurve: Curves.easeIn,
                   layoutBuilder: (currentChild, previousChildren) {
                     return Stack(
-                      alignment: Alignment.topLeft,
+                      alignment: AlignmentDirectional.topStart,
                       children: <Widget>[
                         ...previousChildren,
                         ?currentChild,
@@ -187,9 +255,9 @@ class ResultCard extends StatelessWidget {
                     activeUrl,
                     key: ValueKey<String>('${activeUrl}_${AppColors.isLight}'),
                     style: TextStyle(
-                      fontFamily: 'JetBrainsMono',
+                      fontFamily: res.isTextPayload ? null : 'JetBrainsMono',
                       color: AppColors.textPrimary,
-                      fontSize: 13.4,
+                      fontSize: res.isTextPayload ? 14.0 : 13.4,
                       fontWeight: FontWeight.w500,
                       height: 1.55,
                     ),
@@ -262,12 +330,13 @@ class ResultCard extends StatelessWidget {
 
           const SizedBox(height: 16),
 
-          // 4. Write to NFC Tag Primary Gradient Button
+          // 4. Write to NFC Tag Primary Gradient Button with NDEF Byte Counter
           PressableScale(
             key: const Key('btn_write_nfc'),
             onTap: onWriteNfc,
             child: Container(
               height: 52,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
               decoration: BoxDecoration(
                 gradient: AppColors.nfcWriteButtonGradient,
                 borderRadius: BorderRadius.circular(16),
@@ -288,13 +357,22 @@ class ResultCard extends StatelessWidget {
                 children: <Widget>[
                   AppSvgIcons.nfcTagSquare(size: 19, color: Colors.white),
                   const SizedBox(width: 9),
-                  LangRollText(
-                    l10n.nfcBtn,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
+                  Flexible(
+                    child: LangRollText(
+                      l10n.nfcBtn,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
+                  ),
+                  const SizedBox(width: 10),
+                  _ByteCountBadge(
+                    key: const Key('result_byte_counter'),
+                    label: l10n.resultByteCount(byteCount),
                   ),
                 ],
               ),
@@ -302,19 +380,21 @@ class ResultCard extends StatelessWidget {
           ),
           const SizedBox(height: 10),
 
-          // 5. Open Link
-          _SecondaryActionBtn(
-            btnKey: const Key('btn_open_link'),
-            icon: AppSvgIcons.openExternal(
-              size: 18,
-              color: AppColors.textPrimary,
+          // 5. Open Link (hidden for plain text & mixed text+link)
+          if (res.supportsOpenAndShare) ...<Widget>[
+            _SecondaryActionBtn(
+              btnKey: const Key('btn_open_link'),
+              icon: AppSvgIcons.openExternal(
+                size: 18,
+                color: AppColors.textPrimary,
+              ),
+              label: l10n.openBtn,
+              onTap: viewModel.openActiveLink,
             ),
-            label: l10n.openBtn,
-            onTap: viewModel.openActiveLink,
-          ),
-          const SizedBox(height: 10),
+            const SizedBox(height: 10),
+          ],
 
-          // 6. Copy Link
+          // 6. Copy Link / Text
           _SecondaryActionBtn(
             btnKey: const Key('btn_copy_link'),
             icon: viewModel.isCopiedFeedback
@@ -329,17 +409,19 @@ class ResultCard extends StatelessWidget {
           ),
           const SizedBox(height: 10),
 
-          // 7. Share Link
-          _SecondaryActionBtn(
-            btnKey: const Key('btn_share_link'),
-            icon: AppSvgIcons.shareNodes(
-              size: 18,
-              color: AppColors.textPrimary,
+          // 7. Share Link (hidden for plain text & mixed text+link)
+          if (res.supportsOpenAndShare) ...<Widget>[
+            _SecondaryActionBtn(
+              btnKey: const Key('btn_share_link'),
+              icon: AppSvgIcons.shareNodes(
+                size: 18,
+                color: AppColors.textPrimary,
+              ),
+              label: l10n.shareBtn,
+              onTap: () => viewModel.shareActiveLink(l10n),
             ),
-            label: l10n.shareBtn,
-            onTap: () => viewModel.shareActiveLink(l10n),
-          ),
-          const SizedBox(height: 10),
+            const SizedBox(height: 10),
+          ],
 
           // 8. Generate QR Code
           _SecondaryActionBtn(
@@ -352,6 +434,40 @@ class ResultCard extends StatelessWidget {
                   ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _ByteCountBadge extends StatelessWidget {
+  const _ByteCountBadge({
+    super.key,
+    required this.label,
+  });
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.30),
+        ),
+      ),
+      child: Text(
+        label,
+        maxLines: 1,
+        softWrap: false,
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 11.5,
+          fontWeight: FontWeight.w700,
+          fontFeatures: <FontFeature>[FontFeature.tabularFigures()],
+        ),
       ),
     );
   }

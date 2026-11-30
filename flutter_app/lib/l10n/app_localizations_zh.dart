@@ -16,13 +16,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appSubtitle => '快速将Google地图链接转为评价链接的NFC工具';
 
   @override
-  String get tabLink => '直达链接';
+  String get tabLink => '文本或链接';
 
   @override
   String get tabSearch => '搜索商家';
 
   @override
-  String get placeholder => '在此粘贴链接...';
+  String get placeholder => '输入文本或粘贴链接';
 
   @override
   String get trashTitle => '清空内容';
@@ -31,13 +31,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pasteBtn => '粘贴';
 
   @override
-  String get convertBtn => '转换链接';
+  String get convertBtn => '准备内容';
 
   @override
   String get resolvingBtn => '解析中...';
 
   @override
-  String get searchPlaceholder => '搜索地点名称和城市...';
+  String get searchPlaceholder => '搜索地点名称和城市';
 
   @override
   String get toastEnterQuery => '请先输入商家名称';
@@ -932,4 +932,43 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get toolsHubComingSoon => '后续更新将持续加入更多实用工具与功能';
+
+  @override
+  String get actionConvertMaps => '转换地图链接';
+
+  @override
+  String get actionPrepareLink => '准备链接';
+
+  @override
+  String get actionPrepareText => '准备文本';
+
+  @override
+  String get resultLabelText => 'NFC 卡片文本：';
+
+  @override
+  String get resultLabelMixedText => '含链接文本：';
+
+  @override
+  String get qrModalTitleLink => '链接二维码';
+
+  @override
+  String get qrModalDescLink => '使用手机相机扫码打开链接';
+
+  @override
+  String get qrModalTitleText => '文本二维码';
+
+  @override
+  String get qrModalDescText => '使用手机相机扫码查看文本';
+
+  @override
+  String get nfcDescReadyText => '请将手机靠近 NFC 卡片以写入文本。';
+
+  @override
+  String resultByteCount(int bytes) {
+    return '$bytes 字节';
+  }
+
+  @override
+  String get searchQuotaExhaustedNotice =>
+      '本应用完全免费，目前搜索功能已达到 Google 每月免费额度。您仍可随时使用「文本或链接」标签页。';
 }

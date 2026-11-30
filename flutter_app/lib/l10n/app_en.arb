@@ -2,14 +2,14 @@
   "@@locale": "en",
   "appTitle": "Quick NFC",
   "appSubtitle": "Fast & simple NFC tool with instant Google Maps review link conversion",
-  "tabLink": "Direct Link",
+  "tabLink": "Text or Link",
   "tabSearch": "Find Business",
-  "placeholder": "Paste link here...",
+  "placeholder": "Type text or paste a link",
   "trashTitle": "Clear text",
   "pasteBtn": "Paste",
-  "convertBtn": "Convert Link",
+  "convertBtn": "Prepare Content",
   "resolvingBtn": "Resolving link...",
-  "searchPlaceholder": "Search place name & city...",
+  "searchPlaceholder": "Search place name & city",
   "toastEnterQuery": "Please enter a business name first",
   "fabGithubLabel": "Project on GitHub",
   "resultLabel": "Direct Link:",
@@ -420,5 +420,24 @@
   "obStep4Title": "Customize Your Grid",
   "obStep4Desc": "Long-press any tool card to move or drag its edge dots to resize, and open All Tools to pin or unpin shortcuts.",
   "toolsHubPinRemoved": "Removed from Home screen",
-  "toolsHubComingSoon": "More NFC tools and features will be added in upcoming updates"
+  "toolsHubComingSoon": "More NFC tools and features will be added in upcoming updates",
+  "actionConvertMaps": "Convert Maps Link",
+  "actionPrepareLink": "Prepare Link",
+  "actionPrepareText": "Prepare Text",
+  "resultLabelText": "Text for NFC Card:",
+  "resultLabelMixedText": "Text with Link:",
+  "qrModalTitleLink": "Link QR Code",
+  "qrModalDescLink": "Scan with any phone camera to open the link",
+  "qrModalTitleText": "Text QR Code",
+  "qrModalDescText": "Scan with any phone camera to read the text",
+  "nfcDescReadyText": "Hold phone near NFC card to write the text.",
+  "resultByteCount": "{bytes} bytes",
+  "@resultByteCount": {
+    "placeholders": {
+      "bytes": {
+        "type": "int"
+      }
+    }
+  },
+  "searchQuotaExhaustedNotice": "This app is free, and we've reached Google's monthly free limit for business search. You can still use the Text or Link tab anytime."
 }

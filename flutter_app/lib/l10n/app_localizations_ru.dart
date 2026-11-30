@@ -17,13 +17,13 @@ class AppLocalizationsRu extends AppLocalizations {
       'Быстрый NFC-инструмент для ссылок на отзывы в Google Картах';
 
   @override
-  String get tabLink => 'Прямая ссылка';
+  String get tabLink => 'Текст / ссылка';
 
   @override
   String get tabSearch => 'Поиск места';
 
   @override
-  String get placeholder => 'Вставьте ссылку...';
+  String get placeholder => 'Введите текст или ссылку';
 
   @override
   String get trashTitle => 'Очистить';
@@ -32,13 +32,13 @@ class AppLocalizationsRu extends AppLocalizations {
   String get pasteBtn => 'Вставить';
 
   @override
-  String get convertBtn => 'Преобразовать';
+  String get convertBtn => 'Подготовить';
 
   @override
   String get resolvingBtn => 'Обработка...';
 
   @override
-  String get searchPlaceholder => 'Название места и город...';
+  String get searchPlaceholder => 'Название места и город';
 
   @override
   String get toastEnterQuery => 'Сначала введите название места';
@@ -963,4 +963,44 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get toolsHubComingSoon =>
       'В будущих обновлениях появится ещё больше инструментов и функций';
+
+  @override
+  String get actionConvertMaps => 'Преобразовать ссылку Карт';
+
+  @override
+  String get actionPrepareLink => 'Подготовить ссылку';
+
+  @override
+  String get actionPrepareText => 'Подготовить текст';
+
+  @override
+  String get resultLabelText => 'Текст для NFC-карты:';
+
+  @override
+  String get resultLabelMixedText => 'Текст со ссылкой:';
+
+  @override
+  String get qrModalTitleLink => 'QR-код ссылки';
+
+  @override
+  String get qrModalDescLink => 'Отсканируйте камерой, чтобы открыть ссылку';
+
+  @override
+  String get qrModalTitleText => 'QR-код текста';
+
+  @override
+  String get qrModalDescText => 'Отсканируйте камерой, чтобы прочитать текст';
+
+  @override
+  String get nfcDescReadyText =>
+      'Поднесите телефон к NFC-карте для записи текста.';
+
+  @override
+  String resultByteCount(int bytes) {
+    return '$bytes байт';
+  }
+
+  @override
+  String get searchQuotaExhaustedNotice =>
+      'Приложение полностью бесплатно, и месячный бесплатный лимит Google для поиска исчерпан. Вы можете использовать вкладку «Текст / ссылка».';
 }

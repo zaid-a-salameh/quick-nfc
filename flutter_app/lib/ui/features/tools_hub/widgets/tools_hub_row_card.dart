@@ -4,6 +4,7 @@ library;
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_motion.dart';
 import '../../../core/widgets/pressable_scale.dart';
 import '../../home_grid/registry/tool_registry.dart';
 import '../../home_grid/widgets/bounded_adaptive_text.dart';
@@ -113,58 +114,88 @@ class ToolsHubRowCard extends StatelessWidget {
                 ],
               ),
             ),
-            if (!isPinned) ...<Widget>[
-              const SizedBox(width: 10),
-              GestureDetector(
-                key: Key('btn_hub_pin_${definition.id.storageKey}'),
-                behavior: HitTestBehavior.opaque,
-                onTap: onPin,
-                child: Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    gradient: AppColors.primaryGradient,
-                    borderRadius: BorderRadius.circular(12),
-                    boxShadow: <BoxShadow>[
-                      BoxShadow(
-                        color: AppColors.primary.withValues(alpha: 0.28),
-                        blurRadius: 10,
-                        offset: const Offset(0, 3),
+            if (!isPinned || definition.isRemovable) ...<Widget>[
+              const SizedBox(width: 6),
+              AnimatedSwitcher(
+                duration: AppMotion.duration(
+                  context,
+                  const Duration(milliseconds: 200),
+                ),
+                switchInCurve: Curves.easeOutBack,
+                switchOutCurve: Curves.easeInCubic,
+                transitionBuilder: (Widget child, Animation<double> animation) {
+                  return FadeTransition(
+                    opacity: animation,
+                    child: ScaleTransition(
+                      scale: animation,
+                      child: child,
+                    ),
+                  );
+                },
+                child: !isPinned
+                    ? PressableScale(
+                        key: Key('btn_hub_pin_${definition.id.storageKey}'),
+                        pressedScale: 0.88,
+                        onTap: onPin,
+                        child: SizedBox(
+                          width: 44,
+                          height: 44,
+                          child: Center(
+                            child: Container(
+                              width: 38,
+                              height: 38,
+                              decoration: BoxDecoration(
+                                gradient: AppColors.primaryGradient,
+                                borderRadius: BorderRadius.circular(12),
+                                boxShadow: <BoxShadow>[
+                                  BoxShadow(
+                                    color:
+                                        AppColors.primary.withValues(alpha: 0.28),
+                                    blurRadius: 10,
+                                    offset: const Offset(0, 3),
+                                  ),
+                                ],
+                              ),
+                              child: const Icon(
+                                Icons.add_rounded,
+                                color: Colors.white,
+                                size: 22,
+                              ),
+                            ),
+                          ),
+                        ),
+                      )
+                    : PressableScale(
+                        key: Key('btn_hub_unpin_${definition.id.storageKey}'),
+                        pressedScale: 0.88,
+                        onTap: onUnpin,
+                        child: SizedBox(
+                          width: 44,
+                          height: 44,
+                          child: Center(
+                            child: Container(
+                              width: 38,
+                              height: 38,
+                              decoration: BoxDecoration(
+                                color: AppColors.pinkLock.withValues(
+                                  alpha: AppColors.isLight ? 0.12 : 0.18,
+                                ),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color:
+                                      AppColors.pinkLock.withValues(alpha: 0.35),
+                                  width: 1,
+                                ),
+                              ),
+                              child: Icon(
+                                Icons.remove_rounded,
+                                color: AppColors.pinkLock,
+                                size: 22,
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
-                    ],
-                  ),
-                  child: const Icon(
-                    Icons.add_rounded,
-                    color: Colors.white,
-                    size: 22,
-                  ),
-                ),
-              ),
-            ] else if (definition.isRemovable) ...<Widget>[
-              const SizedBox(width: 10),
-              GestureDetector(
-                key: Key('btn_hub_unpin_${definition.id.storageKey}'),
-                behavior: HitTestBehavior.opaque,
-                onTap: onUnpin,
-                child: Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: AppColors.pinkLock.withValues(
-                      alpha: AppColors.isLight ? 0.12 : 0.18,
-                    ),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: AppColors.pinkLock.withValues(alpha: 0.35),
-                      width: 1,
-                    ),
-                  ),
-                  child: Icon(
-                    Icons.remove_rounded,
-                    color: AppColors.pinkLock,
-                    size: 22,
-                  ),
-                ),
               ),
             ],
           ],
